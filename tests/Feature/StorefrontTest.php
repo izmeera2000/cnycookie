@@ -1,0 +1,221 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Product;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+class StorefrontTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_storefront_header_links_to_admin_login(): void
+    {
+        $this->get('/')->assertOk()
+            ->assertSee('Home')
+            ->assertSee(route('bundles.index'))
+            ->assertSee(route('how-it-works'))
+            ->assertSee('aria-label="Login"', false)
+            ->assertSee('<svg', false)
+            ->assertSee('store-nav-icon', false)
+            ->assertSee('css/storefront.css?v=', false)
+            ->assertSee('images/tsiahjiuzhi-logo.svg')
+            ->assertDontSee('has-mobile-summary', false)
+            ->assertSee('property="og:title"', false)
+            ->assertSee('rel="canonical"', false)
+            ->assertSee('application/ld+json')
+            ->assertSee(route('admin.login'));
+    }
+
+    public function test_home_bundle_and_product_pages_show_the_cookie_catalogue(): void
+    {
+        Product::create([
+            'name' => 'Pineapple Tarts',
+            'slug' => 'pineapple-tarts',
+            'category' => 'Traditional',
+            'description' => 'Buttery pineapple cookies.',
+            'price' => 35,
+            'image_url' => 'https://example.test/tarts.jpg',
+            'stock' => 10,
+            'is_featured' => true,
+            'is_active' => true,
+        ]);
+
+        Product::create([
+            'name' => 'Almond Cookies',
+            'slug' => 'almond-cookies',
+            'category' => 'Traditional',
+            'description' => 'Crisp almond cookies.',
+            'price' => 30,
+            'image_url' => 'https://example.test/almonds.jpg',
+            'stock' => 10,
+            'is_featured' => false,
+            'is_active' => true,
+        ]);
+
+        Product::create([
+            'name' => 'Fire Goat Festive Box',
+            'slug' => 'festive-cookie-box',
+            'category' => 'Assorted',
+            'description' => 'A gift box with festive favourites.',
+            'price' => 78,
+            'image_url' => 'https://example.test/gift-box.jpg',
+            'stock' => 10,
+            'is_featured' => false,
+            'is_active' => true,
+        ]);
+
+        $this->get('/')->assertOk()
+            ->assertSee('Shop cookies')
+            ->assertSee('Pineapple Tarts')
+            ->assertDontSee('Almond Cookies');
+        $this->get('/bundles')->assertOk()
+            ->assertSee('Choose your kind of bundle')
+            ->assertSee('Fire Goat Festive Box')
+            ->assertSee('READY TO GIFT')
+            ->assertSee('RM 5 OFF')
+            ->assertSee('Almond Cookies');
+        $this->get('/products')->assertOk()->assertSee('Pineapple Tarts');
+    }
+
+    public function test_how_it_works_has_a_dedicated_page(): void
+    {
+        $this->get('/how-it-works')->assertOk()
+            ->assertSee('How your order comes together')
+            ->assertSee('RM 5 off automatically')
+            ->assertSee('Pay securely with CHIP')
+            ->assertSee(route('bundles.index'));
+    }
+
+    public function test_cart_rejects_quantities_above_available_stock(): void
+    {
+        $product = Product::create([
+            'name' => 'Almond Cookies',
+            'slug' => 'almond-cookies',
+            'category' => 'Traditional',
+            'description' => 'Crisp almond cookies.',
+            'price' => 30,
+            'image_url' => 'https://example.test/almonds.jpg',
+            'stock' => 1,
+            'is_featured' => false,
+            'is_active' => true,
+        ]);
+
+        $this->post('/cart/items', ['product_id' => $product->id, 'quantity' => 2])
+            ->assertRedirect()
+            ->assertSessionHasErrors('cart');
+    }
+
+    public function test_ajax_cart_crud_returns_fresh_cart_content_and_totals(): void
+    {
+        $product = Product::create([
+            'name' => 'Almond Cookies',
+            'slug' => 'almond-cookies',
+            'category' => 'Traditional',
+            'description' => 'Crisp almond cookies.',
+            'price' => 30,
+            'image_url' => 'https://example.test/almonds.jpg',
+            'stock' => 5,
+            'is_featured' => false,
+            'is_active' => true,
+        ]);
+
+        $this->postJson('/cart/items', ['product_id' => $product->id, 'quantity' => 1])
+            ->assertOk()
+            ->assertJsonPath('cart_count', 1)
+            ->assertJsonPath('message', 'Almond Cookies added to your cart.');
+
+        $update = $this->patchJson("/cart/items/{$product->id}", ['quantity' => 3])
+            ->assertOk()
+            ->assertJsonPath('cart_count', 3);
+
+        $this->assertStringContainsString('Festive bundle saving', $update->json('cart_html'));
+        $this->assertStringContainsString('RM 5.00', $update->json('cart_html'));
+        $this->assertStringContainsString('cart-summary-dialog', $update->json('cart_html'));
+        $this->assertStringContainsString('data-open-summary="cart-summary-dialog"', $update->json('cart_html'));
+
+        $remove = $this->deleteJson("/cart/items/{$product->id}")
+            ->assertOk()
+            ->assertJsonPath('cart_count', 0);
+
+        $this->assertStringContainsString('Your cart is waiting for cookies', $remove->json('cart_html'));
+    }
+
+    public function test_ajax_add_to_cart_reports_stock_errors_as_json(): void
+    {
+        $product = Product::create([
+            'name' => 'Almond Cookies',
+            'slug' => 'almond-cookies',
+            'category' => 'Traditional',
+            'description' => 'Crisp almond cookies.',
+            'price' => 30,
+            'image_url' => 'https://example.test/almonds.jpg',
+            'stock' => 1,
+            'is_featured' => false,
+            'is_active' => true,
+        ]);
+
+        $this->postJson('/cart/items', ['product_id' => $product->id, 'quantity' => 2])
+            ->assertUnprocessable()
+            ->assertJsonPath('message', 'Only 1 of Almond Cookies are available.');
+    }
+
+    public function test_checkout_requires_chip_configuration(): void
+    {
+        config(['storefront.chip.ready' => false]);
+        $product = Product::create([
+            'name' => 'Kuih Bangkit',
+            'slug' => 'kuih-bangkit',
+            'category' => 'Traditional',
+            'description' => 'Coconut biscuits.',
+            'price' => 26,
+            'image_url' => 'https://example.test/bangkit.jpg',
+            'stock' => 10,
+            'is_featured' => false,
+            'is_active' => true,
+        ]);
+
+        $this->withSession(['cart' => [$product->id => 1]])
+            ->post('/checkout', [
+                'customer_name' => 'Jamie Tan',
+                'email' => 'jamie@example.test',
+                'phone' => '+60123456789',
+                'delivery_method' => 'collection',
+            ])->assertRedirect()->assertSessionHasErrors('payment');
+
+        $this->assertDatabaseCount('orders', 0);
+    }
+
+    public function test_checkout_shows_delivery_fee_and_free_collection_option(): void
+    {
+        config(['storefront.delivery_fee' => 12]);
+        $product = Product::create([
+            'name' => 'Pineapple Tarts',
+            'slug' => 'pineapple-tarts',
+            'category' => 'Traditional',
+            'description' => 'Buttery pineapple cookies.',
+            'price' => 35,
+            'image_url' => 'https://example.test/tarts.jpg',
+            'stock' => 10,
+            'is_featured' => false,
+            'is_active' => true,
+        ]);
+
+        $this->withSession(['cart' => [$product->id => 1]])
+            ->get('/checkout')
+            ->assertOk()
+            ->assertSee('Home delivery (RM 12.00)')
+            ->assertSee('Self-collection (Free)')
+            ->assertSee('id="delivery-address-field"', false)
+            ->assertSee('id="delivery-map"', false)
+            ->assertSee('name="delivery_latitude"', false)
+            ->assertSee('Nominatim')
+            ->assertSee('addressField.hidden = !isHomeDelivery;', false)
+            ->assertSee('checkout-summary-dialog')
+            ->assertSee('has-mobile-summary', false)
+            ->assertSee('data-submit-checkout', false)
+            ->assertSee('data-checkout-total', false)
+            ->assertSee('RM 47.00');
+    }
+}

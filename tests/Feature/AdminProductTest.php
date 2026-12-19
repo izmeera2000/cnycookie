@@ -1,0 +1,98 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Product;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Spatie\Permission\Models\Role;
+use Tests\TestCase;
+
+class AdminProductTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_admin_product_page_uses_add_and_edit_modals(): void
+    {
+        $this->product();
+
+        $this->actingAs($this->admin())->get('/admin/products')->assertOk()
+            ->assertSee('id="addProductModal"', false)
+            ->assertSee('id="editProductModal"', false)
+            ->assertSee('data-edit-product', false)
+            ->assertSee('admin-products.js?v=', false)
+            ->assertDontSee('<details class="product-edit">', false);
+    }
+
+    public function test_admin_can_create_a_product_with_ajax(): void
+    {
+        $this->actingAs($this->admin())
+            ->postJson(route('admin.products.store'), $this->productData())
+            ->assertOk()
+            ->assertJsonPath('message', 'Cookie added to the menu.')
+            ->assertJsonStructure(['product_id', 'product_html']);
+
+        $this->assertDatabaseHas('products', ['name' => 'New Year Almond Bites']);
+    }
+
+    public function test_admin_can_update_a_product_with_ajax(): void
+    {
+        $product = $this->product();
+        $data = $this->productData();
+        $data['name'] = 'Updated Almond Bites';
+
+        $this->actingAs($this->admin())
+            ->patchJson(route('admin.products.update', $product), $data)
+            ->assertOk()
+            ->assertJsonPath('message', 'Cookie details updated.')
+            ->assertJsonPath('product_id', $product->id)
+            ->assertJsonStructure(['product_html']);
+
+        $this->assertDatabaseHas('products', ['id' => $product->id, 'name' => 'Updated Almond Bites']);
+    }
+
+    public function test_ajax_product_validation_returns_field_errors(): void
+    {
+        $this->actingAs($this->admin())
+            ->postJson(route('admin.products.store'), ['name' => ''])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['name', 'category', 'price', 'stock', 'image_url', 'description']);
+    }
+
+    private function admin(): User
+    {
+        $user = User::factory()->create();
+        $user->assignRole(Role::findOrCreate('admin', 'web'));
+
+        return $user;
+    }
+
+    private function product(): Product
+    {
+        return Product::create([
+            'name' => 'Old Almond Bites',
+            'slug' => 'old-almond-bites',
+            'category' => 'Traditional',
+            'description' => 'Crisp almond cookies.',
+            'price' => 28,
+            'image_url' => 'https://example.test/almonds.jpg',
+            'stock' => 12,
+            'is_featured' => false,
+            'is_active' => true,
+        ]);
+    }
+
+    private function productData(): array
+    {
+        return [
+            'name' => 'New Year Almond Bites',
+            'category' => 'Traditional',
+            'description' => 'Crunchy almond cookies for the festive table.',
+            'price' => 32,
+            'image_url' => 'https://example.test/new-year-almonds.jpg',
+            'stock' => 18,
+            'is_featured' => true,
+            'is_active' => true,
+        ];
+    }
+}

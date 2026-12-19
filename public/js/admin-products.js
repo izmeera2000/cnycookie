@@ -1,0 +1,143 @@
+document.addEventListener('DOMContentLoaded', () => {
+    const productTableBody = document.getElementById('product-table-body');
+    const productCount = document.getElementById('product-count');
+    const toastElement = document.getElementById('product-toast');
+    const editForm = document.querySelector('[data-product-form="update"]');
+    const editModal = document.getElementById('editProductModal');
+
+    editModal.addEventListener('show.bs.modal', (event) => {
+        const trigger = event.relatedTarget;
+        if (!trigger || !trigger.matches('[data-edit-product]')) {
+            return;
+        }
+
+        editForm.action = trigger.dataset.updateUrl;
+        editForm.elements.name.value = trigger.dataset.name;
+        editForm.elements.category.value = trigger.dataset.category;
+        editForm.elements.price.value = trigger.dataset.price;
+        editForm.elements.stock.value = trigger.dataset.stock;
+        editForm.elements.image_url.value = trigger.dataset.imageUrl;
+        editForm.elements.description.value = trigger.dataset.description;
+        editForm.elements.is_featured.checked = trigger.dataset.featured === '1';
+        editForm.elements.is_active.checked = trigger.dataset.active === '1';
+    });
+
+    document.querySelectorAll('[data-product-form]').forEach((form) => {
+        form.addEventListener('submit', async (event) => {
+            event.preventDefault();
+            clearFormErrors(form);
+
+            const submitButton = form.querySelector('button[type="submit"]');
+            const originalButtonText = submitButton.textContent.trim();
+            submitButton.disabled = true;
+            submitButton.textContent = 'Saving...';
+
+            try {
+                const response = await fetch(form.action, {
+                    method: 'POST',
+                    headers: {
+                        Accept: 'application/json',
+                        'X-Requested-With': 'XMLHttpRequest',
+                        'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content,
+                    },
+                    body: new FormData(form),
+                });
+                let result;
+
+                try {
+                    result = await response.json();
+                } catch {
+                    throw new Error('The server returned an unexpected response. Please refresh and try again.');
+                }
+
+                if (response.status === 422) {
+                    showFormErrors(form, Object.values(result.errors || {}).flat());
+                    return;
+                }
+
+                if (!response.ok) {
+                    throw new Error(result.message || 'The cookie could not be saved. Please try again.');
+                }
+
+                if (productTableBody) {
+                    updateProductRow(result);
+                }
+
+                const activeProductsCount = document.querySelector('[data-active-product-count]');
+                if (activeProductsCount) {
+                    activeProductsCount.textContent = String(result.active_products_count);
+                }
+
+                bootstrap.Modal.getOrCreateInstance(form.closest('.modal')).hide();
+
+                if (form.dataset.productForm === 'create') {
+                    form.reset();
+                }
+
+                showToast(result.message);
+            } catch (error) {
+                showFormErrors(form, [error instanceof Error ? error.message : 'The cookie could not be saved. Please try again.']);
+            } finally {
+                submitButton.disabled = false;
+                submitButton.textContent = originalButtonText;
+            }
+        });
+    });
+
+    document.querySelectorAll('[data-confirm-hide]').forEach((form) => {
+        form.addEventListener('submit', (event) => {
+            if (!window.confirm('Hide this cookie from the storefront?')) {
+                event.preventDefault();
+            }
+        });
+    });
+
+    function updateProductRow(result) {
+        const template = document.createElement('template');
+        template.innerHTML = result.product_html.trim();
+        const row = template.content.firstElementChild;
+
+        if (!row || row.tagName !== 'TR') {
+            throw new Error('The saved cookie could not be added to the menu. Please refresh and try again.');
+        }
+
+        const existingRow = productTableBody.querySelector(`[data-product-row-id="${result.product_id}"]`);
+        if (existingRow) {
+            existingRow.replaceWith(row);
+        } else {
+            productTableBody.querySelector('[data-empty-products]')?.remove();
+            productTableBody.append(row);
+        }
+
+        const rows = [...productTableBody.querySelectorAll('[data-product-row-id]')]
+            .sort((left, right) => left.dataset.productName.localeCompare(right.dataset.productName));
+        rows.forEach((productRow) => productTableBody.append(productRow));
+        productCount.textContent = String(rows.length);
+    }
+
+    function showFormErrors(form, messages) {
+        const errorBox = form.querySelector('.product-form-errors');
+        const list = document.createElement('ul');
+        list.className = 'mb-0';
+
+        messages.forEach((message) => {
+            const item = document.createElement('li');
+            item.textContent = message;
+            list.append(item);
+        });
+
+        errorBox.replaceChildren(list);
+        errorBox.classList.remove('d-none');
+    }
+
+    function clearFormErrors(form) {
+        const errorBox = form.querySelector('.product-form-errors');
+        errorBox.replaceChildren();
+        errorBox.classList.add('d-none');
+    }
+
+    function showToast(message) {
+        toastElement.querySelector('.toast-body').textContent = message;
+        bootstrap.Toast.getOrCreateInstance(toastElement).show();
+    }
+});

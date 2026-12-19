@@ -1,0 +1,170 @@
+import Echo from 'laravel-echo';
+import Pusher from 'pusher-js';
+
+const config = window.adminBroadcastConfig;
+loadOrderNotifications();
+
+if (config?.enabled) {
+    window.Pusher = Pusher;
+
+    const echo = new Echo({
+        broadcaster: 'pusher',
+        key: config.key,
+        cluster: config.cluster,
+        forceTLS: true,
+        authEndpoint: config.authEndpoint,
+        auth: {
+            headers: {
+                'X-CSRF-TOKEN': config.csrfToken,
+            },
+        },
+    });
+
+    echo.private('admin-orders').listen('.order.confirmed', (order) => {
+        addOrderNotification(order, true);
+    });
+}
+
+async function loadOrderNotifications() {
+    const list = document.getElementById('admin-notification-list');
+    const emptyState = document.getElementById('admin-notification-empty');
+    const count = document.getElementById('admin-notification-count');
+
+    if (!list || !count || !config?.notificationsEndpoint) {
+        return;
+    }
+
+    try {
+        const response = await fetch(config.notificationsEndpoint, {
+            headers: { Accept: 'application/json' },
+            credentials: 'same-origin',
+        });
+
+        if (!response.ok) {
+            throw new Error(`Notification request failed with status ${response.status}.`);
+        }
+
+        const data = await response.json();
+        if (!Array.isArray(data.notifications)) {
+            throw new Error('Notification response did not contain a notification list.');
+        }
+
+        data.notifications.slice().reverse().forEach((order) => addOrderNotification(order, false));
+        if (list.children.length === 0 && emptyState) {
+            emptyState.textContent = 'No order notifications yet.';
+        }
+    } catch (error) {
+        console.error('Unable to load order notifications.', error);
+        if (emptyState) {
+            emptyState.textContent = 'Notifications could not be loaded. Refresh to try again.';
+        }
+    }
+}
+
+function addOrderNotification(order, announce = false) {
+    const list = document.getElementById('admin-notification-list');
+    const emptyState = document.getElementById('admin-notification-empty');
+    const count = document.getElementById('admin-notification-count');
+    const toastContainer = document.getElementById('admin-order-toast-container');
+
+    if (!list || !count || !toastContainer) {
+        return;
+    }
+
+    if (Array.from(list.children).some((item) => item.dataset.orderNumber === order.order_number)) {
+        return;
+    }
+
+    emptyState?.remove();
+    const link = document.createElement('a');
+    link.className = 'dropdown-item admin-notification-item d-flex';
+    link.href = order.url;
+    link.dataset.orderNumber = order.order_number;
+
+    const icon = document.createElement('i');
+    icon.className = 'bi bi-check-circle-fill';
+    icon.setAttribute('aria-hidden', 'true');
+
+    const content = document.createElement('span');
+    content.className = 'admin-notification-copy';
+    const title = document.createElement('strong');
+    title.className = 'admin-notification-title';
+    title.textContent = `Payment confirmed · ${order.order_number}`;
+    const detail = document.createElement('span');
+    detail.className = 'admin-notification-meta';
+    detail.textContent = `${order.customer_name} · RM ${Number(order.total).toFixed(2)}`;
+    const time = document.createElement('small');
+    time.className = 'admin-notification-time';
+    time.textContent = formatNotificationTime(order.paid_at);
+    content.append(title, detail, time);
+    link.append(icon, content);
+    list.prepend(link);
+    while (list.children.length > 10) {
+        list.lastElementChild.remove();
+    }
+
+    const badgeCount = list.children.length;
+    count.textContent = String(badgeCount);
+    count.classList.remove('d-none');
+    document.getElementById('admin-notification-button')?.setAttribute(
+        'aria-label',
+        `${badgeCount} order notification${badgeCount === 1 ? '' : 's'}`,
+    );
+
+    if (!announce || !toastContainer) {
+        return;
+    }
+
+    const label = `Order ${order.order_number} · ${order.customer_name} · RM ${Number(order.total).toFixed(2)}`;
+    const toast = document.createElement('div');
+    toast.className = 'toast admin-order-toast';
+    toast.setAttribute('role', 'status');
+    toast.setAttribute('aria-live', 'polite');
+    toast.addEventListener('hidden.bs.toast', () => toast.remove(), { once: true });
+
+    const row = document.createElement('div');
+    row.className = 'd-flex';
+    const body = document.createElement('div');
+    body.className = 'toast-body';
+    body.textContent = `Payment confirmed: ${label}`;
+    const close = document.createElement('button');
+    close.className = 'btn-close me-2 m-auto';
+    close.type = 'button';
+    close.setAttribute('data-bs-dismiss', 'toast');
+    close.setAttribute('aria-label', 'Dismiss');
+    row.append(body, close);
+    toast.append(row);
+    toastContainer.append(toast);
+    window.bootstrap.Toast.getOrCreateInstance(toast, { delay: 8000 }).show();
+}
+
+function formatNotificationTime(value) {
+    if (!value) {
+        return 'Time unavailable';
+    }
+
+    const paidAt = new Date(value);
+    if (Number.isNaN(paidAt.getTime())) {
+        return 'Time unavailable';
+    }
+
+    const minutes = Math.max(0, Math.floor((Date.now() - paidAt.getTime()) / 60000));
+    if (minutes < 1) {
+        return 'Just now';
+    }
+    if (minutes < 60) {
+        return `${minutes} min ago`;
+    }
+
+    const hours = Math.floor(minutes / 60);
+    if (hours < 24) {
+        return `${hours} hr ago`;
+    }
+
+    const days = Math.floor(hours / 24);
+    if (days < 7) {
+        return `${days} day${days === 1 ? '' : 's'} ago`;
+    }
+
+    return paidAt.toLocaleDateString();
+}

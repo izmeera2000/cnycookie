@@ -1,0 +1,291 @@
+<?php
+
+namespace App\Http\Controllers\Admin;
+
+use App\Http\Controllers\Controller;
+use App\Mail\CollectionReady;
+use App\Models\Order;
+use App\Models\Product;
+use App\Services\ChipPaymentGateway;
+use Barryvdh\DomPDF\Facade\Pdf;
+use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\RequestException;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
+use Illuminate\View\View;
+use Throwable;
+
+class AdminController extends Controller
+{
+    public function dashboard(): View
+    {
+        $sales = Order::query()->whereNotNull('paid_at')->sum('total');
+        $orders = Order::query()->latest()->take(6)->get();
+
+        return view('admin.dashboard', [
+            'sales' => $sales,
+            'orderCount' => Order::query()->count(),
+            'pendingCount' => Order::query()->where('status', 'pending')->count(),
+            'productCount' => Product::query()->where('is_active', true)->count(),
+            'lowStock' => Product::query()->where('is_active', true)->where('stock', '<=', 8)->orderBy('stock')->take(5)->get(),
+            'orders' => $orders,
+            'chartOrders' => Order::query()->whereNotNull('paid_at')->where('created_at', '>=', now()->subDays(6))
+                ->selectRaw('DATE(created_at) as day, SUM(total) as total')->groupBy('day')->orderBy('day')->get(),
+        ]);
+    }
+
+    public function products(): View
+    {
+        return view('admin.products', ['products' => Product::query()->orderBy('name')->get()]);
+    }
+
+    public function storeProduct(Request $request): JsonResponse|RedirectResponse
+    {
+        $data = $this->validateProduct($request);
+        $data['slug'] = Str::slug($data['name']).'-'.Str::lower(Str::random(5));
+        $product = Product::create($data);
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'message' => 'Cookie added to the menu.',
+                'product_id' => $product->id,
+                'active_products_count' => Product::query()->where('is_active', true)->count(),
+                'product_html' => view('admin.partials.product-row', compact('product'))->render(),
+            ]);
+        }
+
+        return to_route('admin.products')->with('success', 'Cookie added to the menu.');
+    }
+
+    public function updateProduct(Request $request, Product $product): JsonResponse|RedirectResponse
+    {
+        $product->update($this->validateProduct($request));
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'message' => 'Cookie details updated.',
+                'product_id' => $product->id,
+                'active_products_count' => Product::query()->where('is_active', true)->count(),
+                'product_html' => view('admin.partials.product-row', compact('product'))->render(),
+            ]);
+        }
+
+        return to_route('admin.products')->with('success', 'Cookie details updated.');
+    }
+
+    public function deleteProduct(Product $product): RedirectResponse
+    {
+        $product->update(['is_active' => false]);
+
+        return to_route('admin.products')->with('success', 'Cookie hidden from the storefront.');
+    }
+
+    public function orders(): View
+    {
+        return view('admin.orders', ['orders' => Order::query()->latest()->paginate(15)]);
+    }
+
+    public function notifications(): JsonResponse
+    {
+        $notifications = Order::query()
+            ->whereNotNull('paid_at')
+            ->latest('paid_at')
+            ->take(10)
+            ->get()
+            ->map(fn (Order $order): array => [
+                'order_number' => $order->order_number,
+                'customer_name' => $order->customer_name,
+                'total' => (float) $order->total,
+                'paid_at' => $order->paid_at?->toIso8601String(),
+                'url' => route('admin.orders'),
+            ]);
+
+        return response()->json(['notifications' => $notifications]);
+    }
+
+    public function updateOrder(Request $request, Order $order, ChipPaymentGateway $chip): RedirectResponse
+    {
+        $allowedStatuses = $order->paid_at
+            ? ($order->delivery_method === 'collection'
+                ? ['paid', 'preparing', 'ready_for_pickup']
+                : ['paid', 'preparing', 'shipped'])
+            : ($order->status === 'cancelled' ? ['cancelled'] : ['pending', 'cancelled']);
+        $data = $request->validate(['status' => ['required', Rule::in($allowedStatuses)]]);
+        $sendCollectionReadyEmail = $order->delivery_method === 'collection'
+            && $order->paid_at
+            && $data['status'] === 'ready_for_pickup'
+            && $order->status !== 'ready_for_pickup';
+
+        if ($data['status'] === 'cancelled' && $order->chip_purchase_id) {
+            try {
+                $chip->cancelPendingPurchase($order);
+            } catch (ConnectionException|RequestException $exception) {
+                Log::warning('Unable to cancel CHIP purchase.', ['order' => $order->order_number, 'error' => $exception->getMessage()]);
+
+                return back()->withErrors(['status' => 'CHIP could not confirm cancellation. Check the payment status and try again.']);
+            }
+        }
+
+        DB::transaction(function () use ($order, $data): void {
+            $lockedOrder = Order::query()->lockForUpdate()->findOrFail($order->id);
+            if ($lockedOrder->paid_at && $data['status'] === 'cancelled') {
+                throw ValidationException::withMessages([
+                    'status' => 'This order has been paid. Issue a refund in CHIP before changing its status.',
+                ]);
+            }
+
+            if ($data['status'] === 'cancelled' && $lockedOrder->inventory_reserved_at) {
+                foreach ($lockedOrder->items as $item) {
+                    Product::query()->whereKey($item['product_id'])->increment('stock', $item['quantity']);
+                }
+                $lockedOrder->update(['status' => 'cancelled', 'inventory_reserved_at' => null]);
+
+                return;
+            }
+
+            $lockedOrder->update(['status' => $data['status']]);
+        });
+
+        if ($sendCollectionReadyEmail) {
+            try {
+                $order->refresh();
+                Mail::to($order->email)->send(new CollectionReady($order));
+            } catch (Throwable $exception) {
+                Log::error('Unable to email customer that collection order is ready.', [
+                    'order' => $order->order_number,
+                    'error' => $exception->getMessage(),
+                ]);
+
+                return back()->withErrors([
+                    'email' => 'The order status was updated, but the pickup email could not be sent. Move the order to Preparing and then Ready for pickup to retry.',
+                ]);
+            }
+
+            return back()->with('success', 'Order is ready for pickup, and an email was sent to the customer.');
+        }
+
+        return back()->with('success', 'Order status updated.');
+    }
+
+    public function receiptPreview(): View
+    {
+        return view('admin.receipt-preview', [
+            'order' => new Order([
+                'order_number' => 'CC27-EXAMPLE',
+                'customer_name' => 'Taylor Tan',
+                'email' => 'taylor@example.com',
+                'phone' => '+60 12-345 6789',
+                'delivery_method' => 'home',
+                'delivery_address' => '12 Jalan Cempaka, Kuala Lumpur',
+                'items' => [
+                    ['name' => 'Pineapple Tarts', 'price' => 35, 'quantity' => 1],
+                    ['name' => 'Almond Cookies', 'price' => 30, 'quantity' => 1],
+                ],
+                'subtotal' => 65,
+                'discount' => 5,
+                'delivery_fee' => 8,
+                'total' => 68,
+                'status' => 'paid',
+                'paid_at' => now(),
+            ]),
+        ]);
+    }
+
+    public function waybillPreview(): View
+    {
+        return view('admin.waybill-preview', ['order' => $this->sampleWaybillOrder()]);
+    }
+
+    public function emailTemplatePreview(): View
+    {
+        return view('admin.email-template-preview');
+    }
+
+    public function emailTemplateContent(): View
+    {
+        return view('emails.order-paid', ['order' => $this->sampleWaybillOrder()]);
+    }
+
+    public function waybillPreviewPdf(): mixed
+    {
+        return Pdf::loadView('waybills.pdf', [
+            'order' => $this->sampleWaybillOrder(),
+            'logoDataUri' => $this->pdfLogoDataUri(),
+        ])
+            ->download('sample-waybill.pdf');
+    }
+
+    public function waybill(Order $order): mixed
+    {
+        abort_unless($order->paid_at && $order->delivery_method === 'home', 404);
+
+        return Pdf::loadView('waybills.pdf', [
+            'order' => $order,
+            'logoDataUri' => $this->pdfLogoDataUri(),
+        ])
+            ->download($order->order_number.'-waybill.pdf');
+    }
+
+    public function receipt(Order $order): mixed
+    {
+        abort_unless($order->paid_at, 404);
+
+        return Pdf::loadView('receipts.pdf', ['order' => $order])->stream($order->order_number.'-receipt.pdf');
+    }
+
+    private function sampleWaybillOrder(): Order
+    {
+        $order = new Order([
+            'order_number' => 'CC27-EXAMPLE',
+            'customer_name' => 'Taylor Tan',
+            'email' => 'taylor@example.com',
+            'phone' => '+60 12-345 6789',
+            'delivery_method' => 'home',
+            'delivery_address' => '12 Jalan Cempaka, Kuala Lumpur, 50450',
+            'items' => [
+                ['name' => 'Pineapple Tarts', 'price' => 35, 'quantity' => 1],
+                ['name' => 'Almond Cookies', 'price' => 30, 'quantity' => 2],
+            ],
+            'notes' => 'Please keep the cookie jars upright.',
+            'subtotal' => 95,
+            'discount' => 0,
+            'delivery_fee' => 8,
+            'total' => 103,
+            'status' => 'paid',
+            'paid_at' => now(),
+        ]);
+        $order->setAttribute('created_at', now());
+
+        return $order;
+    }
+
+    private function pdfLogoDataUri(): string
+    {
+        return 'data:image/svg+xml;base64,'.base64_encode(File::get(public_path('images/tsiahjiuzhi-logo.svg')));
+    }
+
+    private function validateProduct(Request $request): array
+    {
+        return $request->validate([
+            'name' => ['required', 'string', 'max:120'],
+            'category' => ['required', 'in:Traditional,Crispy,Assorted'],
+            'description' => ['required', 'string', 'max:500'],
+            'price' => ['required', 'numeric', 'min:0.01', 'max:9999'],
+            'image_url' => ['required', 'url', 'max:2048'],
+            'stock' => ['required', 'integer', 'min:0', 'max:10000'],
+            'is_featured' => ['nullable', 'boolean'],
+            'is_active' => ['nullable', 'boolean'],
+        ]) + [
+            'is_featured' => $request->boolean('is_featured'),
+            'is_active' => $request->boolean('is_active'),
+        ];
+    }
+}

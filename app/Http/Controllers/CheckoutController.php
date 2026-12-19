@@ -1,0 +1,315 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Events\OrderConfirmed;
+use App\Mail\OrderPaid;
+use App\Models\Order;
+use App\Models\Product;
+use App\Models\User;
+use App\Services\ChipPaymentGateway;
+use App\Services\StorefrontPricing;
+use Barryvdh\DomPDF\Facade\Pdf;
+use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\RequestException;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Http\Response;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\URL;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
+use Illuminate\View\View;
+use RuntimeException;
+use Throwable;
+
+class CheckoutController extends Controller
+{
+    public function show(Request $request, StorefrontPricing $pricing): View|RedirectResponse
+    {
+        $cart = $request->session()->get('cart', []);
+        if ($cart === []) {
+            return to_route('products.index')->with('notice', 'Add a few cookie jars before checking out.');
+        }
+
+        $products = Product::query()->whereIn('id', array_keys($cart))->where('is_active', true)->get()->map(
+            fn (Product $product) => ['product' => $product, 'quantity' => (int) $cart[$product->id]],
+        );
+        if ($products->count() !== count($cart)) {
+            return to_route('cart.index')->withErrors(['cart' => 'A cookie in your cart is no longer available. Please review your cart.']);
+        }
+        $deliveryMethod = old('delivery_method', 'home');
+        $homeDeliveryFee = $pricing->deliveryFee('home');
+        $totals = $pricing->totals($products->map(fn (array $row) => [
+            'name' => $row['product']->name,
+            'price' => (float) $row['product']->price,
+            'quantity' => $row['quantity'],
+        ])->all(), $pricing->deliveryFee($deliveryMethod));
+
+        return view('storefront.checkout', [...compact('products', 'deliveryMethod', 'homeDeliveryFee'), ...$totals]);
+    }
+
+    public function store(Request $request, ChipPaymentGateway $chip, StorefrontPricing $pricing): RedirectResponse
+    {
+        $data = $request->validate([
+            'customer_name' => ['required', 'string', 'max:120'],
+            'email' => ['required', 'email', 'max:255'],
+            'phone' => ['required', 'string', 'max:40'],
+            'delivery_method' => ['required', 'in:home,collection'],
+            'delivery_address' => ['required_if:delivery_method,home', 'nullable', 'string', 'max:1000'],
+            'delivery_latitude' => ['nullable', 'numeric', 'between:-90,90', 'required_with:delivery_longitude'],
+            'delivery_longitude' => ['nullable', 'numeric', 'between:-180,180', 'required_with:delivery_latitude'],
+            'notes' => ['nullable', 'string', 'max:1000'],
+        ]);
+        $cart = $request->session()->get('cart', []);
+
+        if ($cart === []) {
+            return to_route('cart.index')->withErrors(['cart' => 'Your cart is empty.']);
+        }
+        if (! config('storefront.chip.ready')) {
+            return back()->withInput()->withErrors(['payment' => 'Online payment is not available yet. Configure CHIP_API_KEY and CHIP_BRAND_ID to accept payments.']);
+        }
+
+        $products = Product::query()->whereIn('id', array_keys($cart))->where('is_active', true)->get();
+        if ($products->count() !== count($cart)) {
+            return to_route('cart.index')->withErrors(['cart' => 'A cookie in your cart is no longer available. Please review your cart.']);
+        }
+
+        foreach ($products as $product) {
+            if ((int) $cart[$product->id] > $product->stock) {
+                return to_route('cart.index')->withErrors(['cart' => "Only {$product->stock} jars of {$product->name} are available."]);
+            }
+        }
+
+        $items = $products->map(fn (Product $product) => [
+            'product_id' => $product->id,
+            'name' => $product->name,
+            'price' => (float) $product->price,
+            'quantity' => (int) $cart[$product->id],
+        ])->all();
+        $totals = $pricing->totals($items, $pricing->deliveryFee($data['delivery_method']));
+
+        $order = DB::transaction(function () use ($data, $items, $products, $cart, $totals): Order {
+            foreach ($products as $product) {
+                $reserved = Product::query()->whereKey($product->id)
+                    ->where('is_active', true)
+                    ->where('stock', '>=', $cart[$product->id])
+                    ->decrement('stock', $cart[$product->id]);
+
+                if ($reserved !== 1) {
+                    throw ValidationException::withMessages(['cart' => "{$product->name} has just sold out. Please review your cart."]);
+                }
+            }
+
+            return Order::create([
+                ...$data,
+                'order_number' => 'CC27-'.Str::upper(Str::random(8)),
+                'items' => $items,
+                ...$totals,
+                'delivery_address' => $data['delivery_method'] === 'home' ? $data['delivery_address'] : null,
+                'delivery_latitude' => $data['delivery_method'] === 'home' ? ($data['delivery_latitude'] ?? null) : null,
+                'delivery_longitude' => $data['delivery_method'] === 'home' ? ($data['delivery_longitude'] ?? null) : null,
+                'status' => 'pending',
+                'inventory_reserved_at' => now(),
+            ]);
+        });
+
+        try {
+            $checkout = $chip->createCheckout($order, $pricing);
+        } catch (ConnectionException|RequestException|RuntimeException $exception) {
+            $this->releaseInventory($order);
+            Log::error('Unable to start CHIP checkout.', ['order' => $order->order_number, 'error' => $exception->getMessage()]);
+
+            return to_route('checkout.show')->withInput($data)
+                ->withErrors(['payment' => 'We could not start your CHIP checkout. Please try again.'])
+                ->with('payment_retry_url', URL::temporarySignedRoute(
+                    'checkout.retry',
+                    now()->addHours(2),
+                    ['order' => $order->order_number],
+                ));
+        }
+
+        $order->update([
+            'chip_purchase_id' => $checkout['id'],
+            'checkout_url' => $checkout['checkout_url'],
+        ]);
+
+        return redirect()->away($checkout['checkout_url']);
+    }
+
+    public function retry(Order $order, ChipPaymentGateway $chip, StorefrontPricing $pricing): RedirectResponse
+    {
+        abort_unless($order->status === 'pending' && ! $order->chip_purchase_id, 404);
+
+        try {
+            $this->reserveInventory($order);
+            $checkout = $chip->createCheckout($order, $pricing);
+        } catch (ConnectionException|RequestException|RuntimeException $exception) {
+            $this->releaseInventory($order);
+            Log::error('Unable to retry CHIP checkout.', ['order' => $order->order_number, 'error' => $exception->getMessage()]);
+
+            return to_route('checkout.show')->withErrors(['payment' => 'We could not start your CHIP checkout. Please try again later.'])
+                ->with('payment_retry_url', URL::temporarySignedRoute(
+                    'checkout.retry',
+                    now()->addHours(2),
+                    ['order' => $order->order_number],
+                ));
+        }
+
+        $order->update(['chip_purchase_id' => $checkout['id'], 'checkout_url' => $checkout['checkout_url']]);
+
+        return redirect()->away($checkout['checkout_url']);
+    }
+
+    public function paymentReturn(Order $order, ChipPaymentGateway $chip): View|RedirectResponse
+    {
+        if ($order->chip_purchase_id && ! $order->paid_at) {
+            try {
+                if ($chip->isPaid($order) && $this->markPaid($order)) {
+                    $this->emailAdminsAboutPaidOrder($order->fresh());
+                    $this->broadcastOrderConfirmed($order->fresh());
+                }
+            } catch (ConnectionException|RequestException $exception) {
+                Log::warning('CHIP payment status could not be refreshed.', ['order' => $order->order_number, 'error' => $exception->getMessage()]);
+            }
+        }
+
+        $order->refresh();
+        if ($order->paid_at) {
+            request()->session()->forget('cart');
+        }
+
+        return view('storefront.order-confirmation', ['order' => $order]);
+    }
+
+    public function webhook(Request $request, ChipPaymentGateway $chip): RedirectResponse|Response
+    {
+        $purchaseId = $request->input('id', $request->input('purchase_id', data_get($request->input('purchase'), 'id')));
+        if (! is_string($purchaseId) || $purchaseId === '') {
+            return response('Missing CHIP purchase ID.', 400);
+        }
+
+        $order = Order::query()->where('chip_purchase_id', $purchaseId)->first();
+        if (! $order) {
+            return response('Order not found.', 404);
+        }
+
+        if (! $order->paid_at && $chip->isPaid($order) && $this->markPaid($order)) {
+            $this->emailAdminsAboutPaidOrder($order->fresh());
+            $this->broadcastOrderConfirmed($order->fresh());
+        }
+
+        return response('OK', 200);
+    }
+
+    public function receipt(Order $order): mixed
+    {
+        abort_unless($order->paid_at, 404);
+
+        return Pdf::loadView('receipts.pdf', ['order' => $order])->download($order->order_number.'-receipt.pdf');
+    }
+
+    private function markPaid(Order $order): bool
+    {
+        return DB::transaction(function () use ($order): bool {
+            $lockedOrder = Order::query()->lockForUpdate()->findOrFail($order->id);
+            if ($lockedOrder->paid_at) {
+                return false;
+            }
+
+            $lockedOrder->update(['status' => 'paid', 'paid_at' => now()]);
+
+            return true;
+        });
+    }
+
+    private function emailAdminsAboutPaidOrder(Order $order): void
+    {
+        $recipients = User::role('admin')->whereNotNull('email')->pluck('email')->all();
+        if ($recipients === []) {
+            Log::warning('Paid order email was not sent because no admin recipients were found.', [
+                'order' => $order->order_number,
+            ]);
+
+            return;
+        }
+
+        try {
+            Mail::to($recipients)->send(new OrderPaid($order));
+        } catch (Throwable $exception) {
+            Log::error('Unable to email admins about a confirmed order.', [
+                'order' => $order->order_number,
+                'error' => $exception->getMessage(),
+            ]);
+        }
+    }
+
+    private function broadcastOrderConfirmed(Order $order): void
+    {
+        if (config('broadcasting.default') !== 'pusher') {
+            return;
+        }
+
+        $pusher = config('broadcasting.connections.pusher');
+        if (! filled($pusher['app_id'] ?? null)
+            || ! filled($pusher['key'] ?? null)
+            || ! filled($pusher['secret'] ?? null)
+            || ! filled($pusher['options']['cluster'] ?? null)) {
+            Log::warning('Pusher is enabled without complete credentials; the order alert was not sent.', [
+                'order' => $order->order_number,
+            ]);
+
+            return;
+        }
+
+        try {
+            event(new OrderConfirmed($order));
+        } catch (Throwable $exception) {
+            Log::error('Unable to broadcast a confirmed order to admins.', [
+                'order' => $order->order_number,
+                'error' => $exception->getMessage(),
+            ]);
+        }
+    }
+
+    private function reserveInventory(Order $order): void
+    {
+        DB::transaction(function () use ($order): void {
+            $lockedOrder = Order::query()->lockForUpdate()->findOrFail($order->id);
+            if ($lockedOrder->inventory_reserved_at) {
+                return;
+            }
+
+            foreach ($lockedOrder->items as $item) {
+                $reserved = Product::query()->whereKey($item['product_id'])
+                    ->where('is_active', true)
+                    ->where('stock', '>=', $item['quantity'])
+                    ->decrement('stock', $item['quantity']);
+
+                if ($reserved !== 1) {
+                    throw ValidationException::withMessages(['cart' => "{$item['name']} has just sold out. Please contact us for help."]);
+                }
+            }
+
+            $lockedOrder->update(['inventory_reserved_at' => now()]);
+        });
+    }
+
+    private function releaseInventory(Order $order): void
+    {
+        DB::transaction(function () use ($order): void {
+            $lockedOrder = Order::query()->lockForUpdate()->findOrFail($order->id);
+            if (! $lockedOrder->inventory_reserved_at || $lockedOrder->paid_at) {
+                return;
+            }
+
+            foreach ($lockedOrder->items as $item) {
+                Product::query()->whereKey($item['product_id'])->increment('stock', $item['quantity']);
+            }
+
+            $lockedOrder->update(['inventory_reserved_at' => null]);
+        });
+    }
+}
