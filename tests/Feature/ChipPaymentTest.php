@@ -68,6 +68,29 @@ class ChipPaymentTest extends TestCase
             && $request['brand_id'] === 'test-brand');
     }
 
+    public function test_chip_api_url_accepts_a_full_api_v1_base_url(): void
+    {
+        config(['storefront.chip.api_url' => 'https://gate.chip-in.asia/api/v1']);
+        $product = $this->createProduct();
+        Http::fake([
+            'gate.chip-in.asia/api/v1/purchases/' => Http::response([
+                'id' => 'chip-purchase-full-url',
+                'checkout_url' => 'https://gate.chip-in.asia/p/chip-purchase-full-url/',
+            ], 201),
+        ]);
+
+        $this->withSession(['cart' => [$product->id => 1]])
+            ->post('/checkout', [
+                'customer_name' => 'Jamie Tan',
+                'email' => 'jamie@example.test',
+                'phone' => '+60123456789',
+                'delivery_method' => 'collection',
+            ])->assertRedirect('https://gate.chip-in.asia/p/chip-purchase-full-url/');
+
+        Http::assertSent(fn (Request $request) => str_ends_with($request->url(), '/api/v1/purchases/')
+            && ! str_contains($request->url(), '/api/v1/api/v1/'));
+    }
+
     public function test_home_delivery_fee_is_added_to_order_and_chip_purchase(): void
     {
         $product = $this->createProduct();

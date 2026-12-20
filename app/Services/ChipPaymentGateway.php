@@ -28,7 +28,7 @@ class ChipPaymentGateway
 
         $response = Http::acceptJson()
             ->withToken(config('storefront.chip.api_key'))
-            ->post(rtrim(config('storefront.chip.api_url'), '/').'/api/v1/purchases/', [
+            ->post($this->apiUrl('purchases'), [
                 'brand_id' => config('storefront.chip.brand_id'),
                 'reference' => $order->order_number,
                 'client' => [
@@ -79,7 +79,7 @@ class ChipPaymentGateway
 
         $purchase = Http::acceptJson()
             ->withToken(config('storefront.chip.api_key'))
-            ->get(rtrim(config('storefront.chip.api_url'), '/').'/api/v1/purchases/'.$order->chip_purchase_id.'/')
+            ->get($this->apiUrl('purchases/'.$order->chip_purchase_id))
             ->throw()
             ->json();
 
@@ -108,7 +108,19 @@ class ChipPaymentGateway
 
         Http::acceptJson()
             ->withToken(config('storefront.chip.api_key'))
-            ->post(rtrim(config('storefront.chip.api_url'), '/').'/api/v1/purchases/'.$order->chip_purchase_id.'/cancel/')
+            ->post($this->apiUrl('purchases/'.$order->chip_purchase_id.'/cancel'))
             ->throw();
+    }
+
+    private function apiUrl(string $path): string
+    {
+        $baseUrl = rtrim((string) config('storefront.chip.api_url'), '/');
+        $path = ltrim($path, '/');
+
+        if (str_ends_with($baseUrl, '/api/v1')) {
+            return $baseUrl.'/'.$path.'/';
+        }
+
+        return $baseUrl.'/api/v1/'.$path.'/';
     }
 }
