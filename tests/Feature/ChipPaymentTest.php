@@ -7,10 +7,11 @@ use App\Mail\OrderPaid;
 use App\Models\Order;
 use App\Models\Product;
 use App\Models\User;
+use App\Services\PusherBeams;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
-use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\URL;
 use Spatie\Permission\Models\Role;
@@ -35,6 +36,13 @@ class ChipPaymentTest extends TestCase
     public function test_checkout_creates_a_chip_purchase_in_myr_cents(): void
     {
         $product = $this->createProduct();
+        $seller = $this->createAdmin();
+        $beams = \Mockery::mock(PusherBeams::class);
+        $beams->shouldReceive('notifyAdminsAboutOrderReceived')->once()->with(\Mockery::on(
+            fn (Order $order): bool => $order->chip_purchase_id === 'chip-purchase-123'
+                && $order->paid_at === null,
+        ));
+        $this->app->instance(PusherBeams::class, $beams);
         Http::fake([
             'gate.chip-in.asia/api/v1/purchases/' => Http::response([
                 'id' => 'chip-purchase-123',
@@ -44,6 +52,7 @@ class ChipPaymentTest extends TestCase
 
         $this->withSession(['cart' => [$product->id => 2]])
             ->post('/checkout', [
+                'seller_id' => $seller->id,
                 'customer_name' => 'Jamie Tan',
                 'email' => 'jamie@example.test',
                 'phone' => '+60123456789',
@@ -72,6 +81,7 @@ class ChipPaymentTest extends TestCase
     {
         config(['storefront.chip.api_url' => 'https://gate.chip-in.asia/api/v1']);
         $product = $this->createProduct();
+        $seller = $this->createAdmin();
         Http::fake([
             'gate.chip-in.asia/api/v1/purchases/' => Http::response([
                 'id' => 'chip-purchase-full-url',
@@ -81,6 +91,7 @@ class ChipPaymentTest extends TestCase
 
         $this->withSession(['cart' => [$product->id => 1]])
             ->post('/checkout', [
+                'seller_id' => $seller->id,
                 'customer_name' => 'Jamie Tan',
                 'email' => 'jamie@example.test',
                 'phone' => '+60123456789',
@@ -94,6 +105,7 @@ class ChipPaymentTest extends TestCase
     public function test_home_delivery_fee_is_added_to_order_and_chip_purchase(): void
     {
         $product = $this->createProduct();
+        $seller = $this->createAdmin();
         Http::fake([
             'gate.chip-in.asia/api/v1/purchases/' => Http::response([
                 'id' => 'chip-purchase-delivery',
@@ -103,6 +115,7 @@ class ChipPaymentTest extends TestCase
 
         $this->withSession(['cart' => [$product->id => 1]])
             ->post('/checkout', [
+                'seller_id' => $seller->id,
                 'customer_name' => 'Jamie Tan',
                 'email' => 'jamie@example.test',
                 'phone' => '+60123456789',
@@ -130,9 +143,11 @@ class ChipPaymentTest extends TestCase
     public function test_checkout_rejects_out_of_range_delivery_pin_coordinates(): void
     {
         $product = $this->createProduct();
+        $seller = $this->createAdmin();
 
         $this->withSession(['cart' => [$product->id => 1]])
             ->post('/checkout', [
+                'seller_id' => $seller->id,
                 'customer_name' => 'Jamie Tan',
                 'email' => 'jamie@example.test',
                 'phone' => '+60123456789',
@@ -229,6 +244,7 @@ class ChipPaymentTest extends TestCase
     public function test_bundle_discount_matches_the_chip_purchase_total(): void
     {
         $product = $this->createProduct();
+        $seller = $this->createAdmin();
         Http::fake([
             'gate.chip-in.asia/api/v1/purchases/' => Http::response([
                 'id' => 'chip-purchase-789',
@@ -238,6 +254,7 @@ class ChipPaymentTest extends TestCase
 
         $this->withSession(['cart' => [$product->id => 3]])
             ->post('/checkout', [
+                'seller_id' => $seller->id,
                 'customer_name' => 'Jamie Tan',
                 'email' => 'jamie@example.test',
                 'phone' => '+60123456789',
@@ -254,6 +271,7 @@ class ChipPaymentTest extends TestCase
     public function test_home_delivery_is_added_after_the_bundle_discount(): void
     {
         $product = $this->createProduct();
+        $seller = $this->createAdmin();
         Http::fake([
             'gate.chip-in.asia/api/v1/purchases/' => Http::response([
                 'id' => 'chip-purchase-bundle-delivery',
@@ -263,6 +281,7 @@ class ChipPaymentTest extends TestCase
 
         $this->withSession(['cart' => [$product->id => 3]])
             ->post('/checkout', [
+                'seller_id' => $seller->id,
                 'customer_name' => 'Jamie Tan',
                 'email' => 'jamie@example.test',
                 'phone' => '+60123456789',

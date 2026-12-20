@@ -118,6 +118,10 @@ body { background: #f7f5f2; color: #382723; font-family: Inter, "Segoe UI", Aria
 .product-form-errors { margin: 18px 0 0; font-size: 13px; }
 .product-form-errors ul { padding-left: 20px; }
 .orders-table { min-width: 1050px; }
+.admin-order-qr { display: flex; align-items: center; gap: 18px; padding: 14px; background: #fcf8f5; border: 1px solid #eee4dd; border-radius: 10px; }
+.admin-order-qr img { width: min(100%, 220px); max-height: 220px; object-fit: contain; background: white; }
+.admin-order-qr-link img { display: block; width: 76px; max-height: 76px; margin-top: 5px; object-fit: contain; }
+.admin-order-qr p { color: #6f5c55; font-size: 13px; }
 .status-form { display: flex; align-items: center; gap: 5px; }
 .status-form select { max-width: 130px; padding: 7px; font-size: 12px; }
 .admin-pagination { padding-top: 18px; }
@@ -214,6 +218,7 @@ body { background: #f7f5f2; color: #382723; font-family: Inter, "Segoe UI", Aria
     .admin-product-form { grid-template-columns: repeat(2,minmax(0,1fr)); }
 }
 @media (max-width: 650px) {
+    .admin-order-qr { align-items: flex-start; flex-direction: column; }
     .admin-login-watermark-mark:nth-child(1) { top: 5%; left: 5%; width: 78px; }
     .admin-login-watermark-mark:nth-child(2) { top: 9%; right: 6%; width: 94px; }
     .admin-login-watermark-mark:nth-child(3) { top: 40%; left: -28px; width: 96px; }

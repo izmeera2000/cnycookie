@@ -1,8 +1,15 @@
 import Echo from 'laravel-echo';
 import Pusher from 'pusher-js';
+import * as PusherPushNotifications from '@pusher/push-notifications-web';
 
 const config = window.adminBroadcastConfig;
+const beamsConfig = config?.beams;
+const pushToggle = document.getElementById('admin-push-toggle');
+const pushStatus = document.getElementById('admin-push-status');
+let beamsClient;
+
 loadOrderNotifications();
+initializeBrowserPush();
 
 if (config?.enabled) {
     window.Pusher = Pusher;
@@ -23,6 +30,87 @@ if (config?.enabled) {
     echo.private('admin-orders').listen('.order.confirmed', (order) => {
         addOrderNotification(order, true);
     });
+}
+
+function initializeBrowserPush() {
+    if (!beamsConfig?.enabled || !pushToggle || !pushStatus) {
+        return;
+    }
+
+    beamsClient = new PusherPushNotifications.Client({ instanceId: beamsConfig.instanceId });
+
+    if (!('Notification' in window) || !('serviceWorker' in navigator)) {
+        pushToggle.disabled = true;
+        pushStatus.textContent = 'Browser notifications are not supported here.';
+        return;
+    }
+
+    if (Notification.permission === 'denied') {
+        pushToggle.disabled = true;
+        pushStatus.textContent = 'Notifications are blocked in your browser settings.';
+    } else if (Notification.permission === 'granted') {
+        beamsClient.getUserId().then(async (userId) => {
+            if (userId && userId !== beamsConfig.userId) {
+                await beamsClient.stop();
+                return;
+            }
+
+            if (userId === beamsConfig.userId) {
+                setPushEnabled(true);
+            }
+        }).catch((error) => {
+            console.error('Unable to check browser notification status.', error);
+            pushStatus.textContent = 'Browser notification status could not be checked.';
+        });
+    }
+
+    pushToggle.addEventListener('click', toggleBrowserPush);
+
+    const logoutForm = document.getElementById('admin-logout-form');
+    logoutForm?.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        try {
+            await beamsClient.stop();
+        } catch (error) {
+            console.error('Unable to disconnect browser notifications during logout.', error);
+        }
+        logoutForm.submit();
+    });
+}
+
+async function toggleBrowserPush() {
+    if (!beamsClient || !pushToggle || !pushStatus) {
+        return;
+    }
+
+    pushToggle.disabled = true;
+    try {
+        const userId = await beamsClient.getUserId();
+        if (userId === beamsConfig.userId) {
+            await beamsClient.stop();
+            setPushEnabled(false);
+            return;
+        }
+
+        await beamsClient.start();
+        const tokenProvider = new PusherPushNotifications.TokenProvider({ url: beamsConfig.authEndpoint });
+        await beamsClient.setUserId(beamsConfig.userId, tokenProvider);
+        setPushEnabled(true);
+    } catch (error) {
+        console.error('Unable to update browser notification settings.', error);
+        pushStatus.textContent = 'Notifications could not be updated. Check browser permissions and try again.';
+    } finally {
+        pushToggle.disabled = false;
+    }
+}
+
+function setPushEnabled(enabled) {
+    if (!pushToggle || !pushStatus) {
+        return;
+    }
+
+    pushToggle.textContent = enabled ? 'Turn off browser notifications' : 'Enable browser notifications';
+    pushStatus.textContent = enabled ? 'Browser notifications are on.' : 'Browser notifications are off.';
 }
 
 async function loadOrderNotifications() {

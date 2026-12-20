@@ -29,6 +29,12 @@
                 </button>
                 <div class="dropdown-menu dropdown-menu-end admin-notification-menu" aria-labelledby="admin-notification-button">
                     <h2 class="dropdown-header">Notifications</h2>
+                    @if (filled(config('services.pusher_beams.instance_id')) && filled(config('services.pusher_beams.secret_key')))
+                        <div class="px-3 pb-2">
+                            <button class="dropdown-item px-0" id="admin-push-toggle" type="button">Enable browser notifications</button>
+                            <small class="text-muted" id="admin-push-status" aria-live="polite">Browser notifications are off.</small>
+                        </div>
+                    @endif
                     <p class="dropdown-item-text admin-notification-empty" id="admin-notification-empty">Loading notifications...</p>
                     <div id="admin-notification-list"></div>
                 </div>
@@ -43,7 +49,7 @@
                     <li><span class="dropdown-item-text">{{ auth()->user()->email }}</span></li>
                     <li><hr class="dropdown-divider"></li>
                     <li>
-                        <form action="{{ route('admin.logout') }}" method="post">
+                        <form id="admin-logout-form" action="{{ route('admin.logout') }}" method="post">
                             @csrf
                             <button class="dropdown-item admin-logout-button" type="submit"><i class="bi bi-box-arrow-right"></i> Log out</button>
                         </form>
@@ -99,6 +105,13 @@
             'authEndpoint' => url('/broadcasting/auth'),
             'csrfToken' => csrf_token(),
             'notificationsEndpoint' => route('admin.notifications.index'),
+            'beams' => [
+                'enabled' => filled(config('services.pusher_beams.instance_id'))
+                    && filled(config('services.pusher_beams.secret_key')),
+                'instanceId' => config('services.pusher_beams.instance_id'),
+                'authEndpoint' => route('admin.beams.auth'),
+                'userId' => (string) auth()->id(),
+            ],
         ];
     @endphp
     <script>

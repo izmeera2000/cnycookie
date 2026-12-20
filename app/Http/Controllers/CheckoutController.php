@@ -8,6 +8,7 @@ use App\Models\Order;
 use App\Models\Product;
 use App\Models\User;
 use App\Services\ChipPaymentGateway;
+use App\Services\PusherBeams;
 use App\Services\StorefrontPricing;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Client\ConnectionException;
@@ -42,18 +43,20 @@ class CheckoutController extends Controller
         }
         $deliveryMethod = old('delivery_method', 'home');
         $homeDeliveryFee = $pricing->deliveryFee('home');
+        $sellers = User::role('admin')->orderBy('name')->get(['id', 'name']);
         $totals = $pricing->totals($products->map(fn (array $row) => [
             'name' => $row['product']->name,
             'price' => (float) $row['product']->price,
             'quantity' => $row['quantity'],
         ])->all(), $pricing->deliveryFee($deliveryMethod));
 
-        return view('storefront.checkout', [...compact('products', 'deliveryMethod', 'homeDeliveryFee'), ...$totals]);
+        return view('storefront.checkout', [...compact('products', 'deliveryMethod', 'homeDeliveryFee', 'sellers'), ...$totals]);
     }
 
-    public function store(Request $request, ChipPaymentGateway $chip, StorefrontPricing $pricing): RedirectResponse
+    public function store(Request $request, ChipPaymentGateway $chip, StorefrontPricing $pricing, PusherBeams $beams): RedirectResponse
     {
         $data = $request->validate([
+            'seller_id' => ['required', 'integer', 'exists:users,id'],
             'customer_name' => ['required', 'string', 'max:120'],
             'email' => ['required', 'email', 'max:255'],
             'phone' => ['required', 'string', 'max:40'],
@@ -63,6 +66,10 @@ class CheckoutController extends Controller
             'delivery_longitude' => ['nullable', 'numeric', 'between:-180,180', 'required_with:delivery_latitude'],
             'notes' => ['nullable', 'string', 'max:1000'],
         ]);
+        $seller = User::role('admin')->whereKey($data['seller_id'])->first();
+        if (! $seller) {
+            throw ValidationException::withMessages(['seller_id' => 'Please select a valid person to buy from.']);
+        }
         $cart = $request->session()->get('cart', []);
 
         if ($cart === []) {
@@ -135,6 +142,7 @@ class CheckoutController extends Controller
             'chip_purchase_id' => $checkout['id'],
             'checkout_url' => $checkout['checkout_url'],
         ]);
+        $beams->notifyAdminsAboutOrderReceived($order);
 
         return redirect()->away($checkout['checkout_url']);
     }
@@ -227,7 +235,9 @@ class CheckoutController extends Controller
 
     private function emailAdminsAboutPaidOrder(Order $order): void
     {
-        $recipients = User::role('admin')->whereNotNull('email')->pluck('email')->all();
+        $recipients = $order->seller_id
+            ? User::query()->whereKey($order->seller_id)->whereNotNull('email')->pluck('email')->all()
+            : User::role('admin')->whereNotNull('email')->pluck('email')->all();
         if ($recipients === []) {
             Log::warning('Paid order email was not sent because no admin recipients were found.', [
                 'order' => $order->order_number,

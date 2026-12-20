@@ -27,6 +27,15 @@
                 <input id="email" type="email" name="email" value="{{ old('email') }}" required autocomplete="email">
                 <label for="phone">Phone number <span>*</span></label>
                 <input id="phone" name="phone" value="{{ old('phone') }}" required autocomplete="tel">
+                <label for="seller_id">Who would you like to buy from? <span>*</span></label>
+                <select id="seller_id" name="seller_id" required>
+                    <option value="">Select a person</option>
+                    @foreach ($sellers as $seller)
+                        <option value="{{ $seller->id }}" @selected((string) old('seller_id') === (string) $seller->id)>
+                            {{ $seller->name }}
+                        </option>
+                    @endforeach
+                </select>
                 <span class="step-tag step-later"><b>2</b> Delivery</span>
                 <label for="delivery_method">How should we get your cookies to you?</label>
                 <select id="delivery_method" name="delivery_method" required>

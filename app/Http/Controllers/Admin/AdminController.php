@@ -7,6 +7,7 @@ use App\Mail\CollectionReady;
 use App\Models\Order;
 use App\Models\Product;
 use App\Services\ChipPaymentGateway;
+use App\Services\StorefrontPricing;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\RequestException;
@@ -88,9 +89,108 @@ class AdminController extends Controller
         return to_route('admin.products')->with('success', 'Cookie hidden from the storefront.');
     }
 
-    public function orders(): View
+    public function orders(Request $request): View
     {
-        return view('admin.orders', ['orders' => Order::query()->latest()->paginate(15)]);
+        $createdOrderNumber = $request->session()->get('created_order_number');
+
+        return view('admin.orders', [
+            'orders' => Order::query()->with('seller')->latest()->paginate(15),
+            'products' => Product::query()->where('is_active', true)->where('stock', '>', 0)->orderBy('name')->get(),
+            'createdOrder' => $createdOrderNumber
+                ? Order::query()->where('order_number', $createdOrderNumber)->first()
+                : null,
+            'paymentQrImage' => config('storefront.face_to_face_qr_image'),
+        ]);
+    }
+
+    public function storeManualOrder(
+        Request $request,
+        StorefrontPricing $pricing,
+    ): RedirectResponse {
+        $data = $request->validate([
+            'customer_name' => ['required', 'string', 'max:120'],
+            'email' => ['required', 'email', 'max:255'],
+            'phone' => ['required', 'string', 'max:40'],
+            'delivery_method' => ['required', 'in:home,collection'],
+            'delivery_address' => ['required_if:delivery_method,home', 'nullable', 'string', 'max:1000'],
+            'notes' => ['nullable', 'string', 'max:1000'],
+            'payment_method' => ['required', 'in:cash,qr'],
+            'items' => ['required', 'array'],
+            'items.*' => ['required', 'integer', 'min:0', 'max:10000'],
+        ]);
+
+        if ($data['payment_method'] === 'qr' && ! filled(config('storefront.face_to_face_qr_image'))) {
+            throw ValidationException::withMessages([
+                'payment_method' => 'Configure FACE_TO_FACE_QR_IMAGE before creating a DuitNow QR order.',
+            ]);
+        }
+
+        $quantities = collect($data['items'])
+            ->mapWithKeys(fn ($quantity, $productId): array => [(int) $productId => (int) $quantity])
+            ->filter(fn (int $quantity): bool => $quantity > 0);
+
+        if ($quantities->isEmpty()) {
+            throw ValidationException::withMessages(['items' => 'Choose at least one cookie for this order.']);
+        }
+
+        $products = Product::query()
+            ->whereIn('id', $quantities->keys())
+            ->where('is_active', true)
+            ->get()
+            ->keyBy('id');
+
+        if ($products->count() !== $quantities->count()) {
+            throw ValidationException::withMessages(['items' => 'One or more selected cookies are no longer available.']);
+        }
+
+        $items = $products->map(fn (Product $product): array => [
+            'product_id' => $product->id,
+            'name' => $product->name,
+            'price' => (float) $product->price,
+            'quantity' => $quantities->get($product->id),
+        ])->values()->all();
+        $totals = $pricing->totals($items, $pricing->deliveryFee($data['delivery_method']));
+        $sellerId = $request->user()->id;
+
+        $order = DB::transaction(function () use ($data, $items, $products, $quantities, $totals, $sellerId): Order {
+            foreach ($products as $product) {
+                $quantity = $quantities->get($product->id);
+                $reserved = Product::query()
+                    ->whereKey($product->id)
+                    ->where('is_active', true)
+                    ->where('stock', '>=', $quantity)
+                    ->decrement('stock', $quantity);
+
+                if ($reserved !== 1) {
+                    throw ValidationException::withMessages([
+                        'items' => "{$product->name} does not have enough stock for this order.",
+                    ]);
+                }
+            }
+
+            return Order::create([
+                'seller_id' => $sellerId,
+                'order_number' => 'CC27-'.Str::upper(Str::random(8)),
+                'customer_name' => $data['customer_name'],
+                'email' => $data['email'],
+                'phone' => $data['phone'],
+                'delivery_method' => $data['delivery_method'],
+                'notes' => $data['notes'] ?? null,
+                'items' => $items,
+                ...$totals,
+                'delivery_address' => $data['delivery_method'] === 'home' ? $data['delivery_address'] : null,
+                'status' => 'pending',
+                'payment_provider' => $data['payment_method'],
+                'inventory_reserved_at' => now(),
+                'paid_at' => null,
+            ]);
+        });
+
+        return to_route('admin.orders')
+            ->with('created_order_number', $order->order_number)
+            ->with('success', $data['payment_method'] === 'cash'
+                ? 'Cash order created. Confirm receipt before marking it paid.'
+                : 'DuitNow QR order created. Show the QR code to the customer and confirm receipt before marking it paid.');
     }
 
     public function notifications(): JsonResponse
@@ -117,7 +217,11 @@ class AdminController extends Controller
             ? ($order->delivery_method === 'collection'
                 ? ['paid', 'preparing', 'ready_for_pickup']
                 : ['paid', 'preparing', 'shipped'])
-            : ($order->status === 'cancelled' ? ['cancelled'] : ['pending', 'cancelled']);
+            : ($order->status === 'cancelled'
+                ? ['cancelled']
+                : (in_array($order->payment_provider, ['cash', 'qr'], true)
+                    ? ['pending', 'paid', 'cancelled']
+                    : ['pending', 'cancelled']));
         $data = $request->validate(['status' => ['required', Rule::in($allowedStatuses)]]);
         $sendCollectionReadyEmail = $order->delivery_method === 'collection'
             && $order->paid_at
@@ -138,8 +242,22 @@ class AdminController extends Controller
             $lockedOrder = Order::query()->lockForUpdate()->findOrFail($order->id);
             if ($lockedOrder->paid_at && $data['status'] === 'cancelled') {
                 throw ValidationException::withMessages([
-                    'status' => 'This order has been paid. Issue a refund in CHIP before changing its status.',
+                    'status' => $lockedOrder->payment_provider === 'chip'
+                        ? 'This order has been paid. Issue a refund in CHIP before changing its status.'
+                        : 'This order has been paid. Refund the customer before changing its status.',
                 ]);
+            }
+
+            if ($data['status'] === 'paid' && ! $lockedOrder->paid_at) {
+                if (! in_array($lockedOrder->payment_provider, ['cash', 'qr'], true) || $lockedOrder->status !== 'pending') {
+                    throw ValidationException::withMessages([
+                        'status' => 'Only pending face-to-face cash or QR orders can be manually marked as paid.',
+                    ]);
+                }
+
+                $lockedOrder->update(['status' => 'paid', 'paid_at' => now()]);
+
+                return;
             }
 
             if ($data['status'] === 'cancelled' && $lockedOrder->inventory_reserved_at) {

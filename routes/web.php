@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Admin\AdminAuthController;
 use App\Http\Controllers\Admin\AdminController;
+use App\Http\Controllers\Admin\BeamsAuthController;
 use App\Http\Controllers\CartController;
 use App\Http\Controllers\CheckoutController;
 use App\Http\Controllers\ContactController;
@@ -34,6 +35,7 @@ Route::prefix('admin')->name('admin.')->group(function () {
     Route::post('/logout', [AdminAuthController::class, 'logout'])->name('logout');
 
     Route::middleware(['auth', 'role:admin'])->group(function () {
+        Route::get('/beams-auth', BeamsAuthController::class)->name('beams.auth');
         Route::get('/', [AdminController::class, 'dashboard'])->name('dashboard');
         Route::get('/products', [AdminController::class, 'products'])->name('products');
         Route::post('/products', [AdminController::class, 'storeProduct'])->name('products.store');
@@ -41,6 +43,7 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::delete('/products/{product}', [AdminController::class, 'deleteProduct'])->name('products.destroy');
         Route::get('/orders', [AdminController::class, 'orders'])->name('orders');
         Route::get('/notifications', [AdminController::class, 'notifications'])->name('notifications.index');
+        Route::post('/orders', [AdminController::class, 'storeManualOrder'])->name('orders.store');
         Route::patch('/orders/{order}', [AdminController::class, 'updateOrder'])->name('orders.update');
         Route::get('/receipts/preview', [AdminController::class, 'receiptPreview'])->name('receipts.preview');
         Route::get('/waybills/preview', [AdminController::class, 'waybillPreview'])->name('waybills.preview');

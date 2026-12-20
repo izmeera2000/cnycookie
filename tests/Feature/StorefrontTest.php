@@ -3,7 +3,9 @@
 namespace Tests\Feature;
 
 use App\Models\Product;
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Spatie\Permission\Models\Role;
 use Tests\TestCase;
 
 class StorefrontTest extends TestCase
@@ -164,6 +166,9 @@ class StorefrontTest extends TestCase
     public function test_checkout_requires_chip_configuration(): void
     {
         config(['storefront.chip.ready' => false]);
+        Role::findOrCreate('admin', 'web');
+        $seller = User::factory()->create(['name' => 'Aisyah Seller']);
+        $seller->assignRole('admin');
         $product = Product::create([
             'name' => 'Kuih Bangkit',
             'slug' => 'kuih-bangkit',
@@ -178,6 +183,7 @@ class StorefrontTest extends TestCase
 
         $this->withSession(['cart' => [$product->id => 1]])
             ->post('/checkout', [
+                'seller_id' => $seller->id,
                 'customer_name' => 'Jamie Tan',
                 'email' => 'jamie@example.test',
                 'phone' => '+60123456789',
@@ -190,6 +196,9 @@ class StorefrontTest extends TestCase
     public function test_checkout_shows_delivery_fee_and_free_collection_option(): void
     {
         config(['storefront.delivery_fee' => 12]);
+        Role::findOrCreate('admin', 'web');
+        $seller = User::factory()->create(['name' => 'Aisyah Seller']);
+        $seller->assignRole('admin');
         $product = Product::create([
             'name' => 'Pineapple Tarts',
             'slug' => 'pineapple-tarts',
@@ -207,6 +216,8 @@ class StorefrontTest extends TestCase
             ->assertOk()
             ->assertSee('Home delivery (RM 12.00)')
             ->assertSee('Self-collection (Free)')
+            ->assertSee('Who would you like to buy from?')
+            ->assertSee('Aisyah Seller')
             ->assertSee('id="delivery-address-field"', false)
             ->assertSee('id="delivery-map"', false)
             ->assertSee('name="delivery_latitude"', false)
