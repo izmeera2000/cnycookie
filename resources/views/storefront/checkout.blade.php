@@ -53,8 +53,19 @@
                 </div>
                 <label for="notes">Order notes <span class="optional">(optional)</span></label>
                 <textarea id="notes" name="notes" rows="2" placeholder="Any special requests?">{{ old('notes') }}</textarea>
-                <button class="button button-red button-full" type="submit">Continue to secure payment <span>→</span></button>
-                <p class="secure-note">You will complete your payment securely on CHIP.</p>
+                <span class="step-tag step-later"><b>3</b> Payment</span>
+                <div class="payment-options">
+                    <label class="payment-option">
+                        <input type="radio" name="payment_method" value="cash" @checked(old('payment_method', 'cash') === 'cash')>
+                        <span><strong>Cash on Delivery / Collection</strong><small>Pay cash when you receive or collect your order.</small></span>
+                    </label>
+                    <label class="payment-option">
+                        <input type="radio" name="payment_method" value="qr" @checked(old('payment_method') === 'qr') @disabled(! filled($paymentQrImage))>
+                        <span><strong>DuitNow QR</strong><small>{{ filled($paymentQrImage) ? 'Scan the merchant QR shown after placing your order.' : 'QR payment is currently unavailable.' }}</small></span>
+                    </label>
+                </div>
+                <button class="button button-red button-full" type="submit">Place order <span>→</span></button>
+                <p class="secure-note">Your order will be confirmed after payment is received.</p>
             </form>
             <aside class="order-summary checkout-summary checkout-summary-desktop"
                 data-home-delivery-fee="{{ number_format($homeDeliveryFee, 2, '.', '') }}"
@@ -75,7 +86,7 @@
                 data-items-total="{{ number_format($subtotal - $discount, 2, '.', '') }}">
                 <button class="mobile-summary-close" type="button" data-close-summary aria-label="Close order summary">×</button>
                 @include('storefront.partials.checkout-summary')
-                <button class="button button-red button-full mobile-summary-submit" type="button" data-submit-checkout>Continue to secure payment</button>
+                <button class="button button-red button-full mobile-summary-submit" type="button" data-submit-checkout>Place order</button>
             </div>
         </dialog>
     </section>

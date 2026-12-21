@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Product;
 use App\Models\User;
+use App\Services\PusherBeams;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Spatie\Permission\Models\Role;
 use Tests\TestCase;
@@ -86,7 +87,7 @@ class StorefrontTest extends TestCase
         $this->get('/how-it-works')->assertOk()
             ->assertSee('How your order comes together')
             ->assertSee('RM 5 off automatically')
-            ->assertSee('Pay securely with CHIP')
+            ->assertSee('Choose cash or DuitNow QR')
             ->assertSee(route('bundles.index'));
     }
 
@@ -161,6 +162,87 @@ class StorefrontTest extends TestCase
         $this->postJson('/cart/items', ['product_id' => $product->id, 'quantity' => 2])
             ->assertUnprocessable()
             ->assertJsonPath('message', 'Only 1 of Almond Cookies are available.');
+    }
+
+    public function test_checkout_accepts_cash_on_delivery_without_chip(): void
+    {
+        Role::findOrCreate('admin', 'web');
+        $seller = User::factory()->create(['name' => 'Aisyah Seller']);
+        $seller->assignRole('admin');
+        $product = Product::create([
+            'name' => 'Kuih Bangkit',
+            'slug' => 'cash-kuih-bangkit',
+            'category' => 'Traditional',
+            'description' => 'Coconut biscuits.',
+            'price' => 26,
+            'image_url' => 'https://example.test/bangkit.jpg',
+            'stock' => 10,
+            'is_featured' => false,
+            'is_active' => true,
+        ]);
+        $beams = \Mockery::mock(PusherBeams::class);
+        $beams->shouldReceive('notifyAdminsAboutOrderReceived')->once();
+        $this->app->instance(PusherBeams::class, $beams);
+
+        $this->withSession(['cart' => [$product->id => 1]])
+            ->post('/checkout', [
+                'seller_id' => $seller->id,
+                'customer_name' => 'Jamie Tan',
+                'email' => 'jamie@example.test',
+                'phone' => '+60123456789',
+                'delivery_method' => 'collection',
+                'payment_method' => 'cash',
+            ])->assertRedirect();
+
+        $this->assertDatabaseHas('orders', [
+            'customer_name' => 'Jamie Tan',
+            'payment_provider' => 'cash',
+            'chip_purchase_id' => null,
+            'status' => 'pending',
+        ]);
+    }
+
+    public function test_checkout_shows_configured_duitnow_qr(): void
+    {
+        config(['storefront.face_to_face_qr_image' => 'images/duitnow-test.png']);
+        Role::findOrCreate('admin', 'web');
+        $seller = User::factory()->create(['name' => 'Aisyah Seller']);
+        $seller->assignRole('admin');
+        $product = Product::create([
+            'name' => 'Kuih Bangkit',
+            'slug' => 'qr-kuih-bangkit',
+            'category' => 'Traditional',
+            'description' => 'Coconut biscuits.',
+            'price' => 26,
+            'image_url' => 'https://example.test/bangkit.jpg',
+            'stock' => 10,
+            'is_featured' => false,
+            'is_active' => true,
+        ]);
+        $beams = \Mockery::mock(PusherBeams::class);
+        $beams->shouldReceive('notifyAdminsAboutOrderReceived')->once();
+        $this->app->instance(PusherBeams::class, $beams);
+
+        $this->withSession(['cart' => [$product->id => 1]])
+            ->post('/checkout', [
+                'seller_id' => $seller->id,
+                'customer_name' => 'Jamie Tan',
+                'email' => 'jamie@example.test',
+                'phone' => '+60123456789',
+                'delivery_method' => 'collection',
+                'payment_method' => 'qr',
+            ])->assertRedirect();
+
+        $order = \App\Models\Order::query()->where('customer_name', 'Jamie Tan')->sole();
+        $this->get(route('checkout.confirmation', ['order' => $order]))
+            ->assertOk()
+            ->assertSee('DuitNow QR')
+            ->assertSee('images/duitnow-test.png');
+        $this->assertDatabaseHas('orders', [
+            'id' => $order->id,
+            'payment_provider' => 'qr',
+            'chip_purchase_id' => null,
+        ]);
     }
 
     public function test_checkout_requires_chip_configuration(): void

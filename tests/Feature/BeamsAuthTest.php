@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\User;
+use App\Services\PusherBeams;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Spatie\Permission\Models\Role;
 use Tests\TestCase;
@@ -60,5 +61,25 @@ class BeamsAuthTest extends TestCase
         $this->actingAs($user)
             ->getJson(route('admin.beams.auth', ['user_id' => (string) $user->id]))
             ->assertForbidden();
+    }
+
+    public function test_beams_auth_reports_sdk_errors_as_bad_gateway(): void
+    {
+        config([
+            'services.pusher_beams.instance_id' => 'test-instance',
+            'services.pusher_beams.secret_key' => 'invalid-beams-secret',
+        ]);
+        $admin = User::factory()->create();
+        $admin->assignRole(Role::findOrCreate('admin', 'web'));
+
+        $beams = \Mockery::mock(PusherBeams::class);
+        $beams->shouldReceive('isConfigured')->once()->andReturnTrue();
+        $beams->shouldReceive('generateToken')->once()->andThrow(new \RuntimeException('Invalid Beams credentials'));
+        $this->app->instance(PusherBeams::class, $beams);
+
+        $this->actingAs($admin)
+            ->getJson(route('admin.beams.auth', ['user_id' => (string) $admin->id]))
+            ->assertStatus(502)
+            ->assertJsonStructure(['message']);
     }
 }

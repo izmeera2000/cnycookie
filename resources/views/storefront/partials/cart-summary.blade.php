@@ -5,4 +5,4 @@
 @if ($quantity < 3)<p class="bundle-hint">Add {{ 3 - $quantity }} more {{ \Illuminate\Support\Str::plural('item', 3 - $quantity) }} for RM 5 off.</p>@endif
 <p class="delivery-hint">Home delivery RM {{ number_format((float) config('storefront.delivery_fee', 8), 2) }} · Self-collection is free.</p>
 <a class="button button-red button-full" href="{{ route('checkout.show') }}">Continue to checkout <span>→</span></a>
-<p class="secure-note">Secure payment powered by CHIP</p>
+<p class="secure-note">Pay by cash or scan a DuitNow QR</p>

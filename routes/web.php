@@ -19,6 +19,7 @@ Route::patch('/cart/items/{product}', [CartController::class, 'update'])->name('
 Route::delete('/cart/items/{product}', [CartController::class, 'destroy'])->name('cart.destroy');
 Route::get('/checkout', [CheckoutController::class, 'show'])->name('checkout.show');
 Route::post('/checkout', [CheckoutController::class, 'store'])->name('checkout.store');
+Route::get('/checkout/confirmation/{order:order_number}', [CheckoutController::class, 'confirmation'])->name('checkout.confirmation');
 Route::get('/checkout/retry/{order:order_number}', [CheckoutController::class, 'retry'])
     ->middleware('signed')->name('checkout.retry');
 Route::get('/checkout/return/{order:order_number}', [CheckoutController::class, 'paymentReturn'])

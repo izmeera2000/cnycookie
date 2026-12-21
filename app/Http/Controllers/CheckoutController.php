@@ -50,7 +50,11 @@ class CheckoutController extends Controller
             'quantity' => $row['quantity'],
         ])->all(), $pricing->deliveryFee($deliveryMethod));
 
-        return view('storefront.checkout', [...compact('products', 'deliveryMethod', 'homeDeliveryFee', 'sellers'), ...$totals]);
+        return view('storefront.checkout', [
+            ...compact('products', 'deliveryMethod', 'homeDeliveryFee', 'sellers'),
+            ...$totals,
+            'paymentQrImage' => config('storefront.face_to_face_qr_image'),
+        ]);
     }
 
     public function store(Request $request, ChipPaymentGateway $chip, StorefrontPricing $pricing, PusherBeams $beams): RedirectResponse
@@ -65,7 +69,14 @@ class CheckoutController extends Controller
             'delivery_latitude' => ['nullable', 'numeric', 'between:-90,90', 'required_with:delivery_longitude'],
             'delivery_longitude' => ['nullable', 'numeric', 'between:-180,180', 'required_with:delivery_latitude'],
             'notes' => ['nullable', 'string', 'max:1000'],
+            'payment_method' => ['nullable', 'in:cash,qr,chip'],
         ]);
+        $paymentMethod = $data['payment_method'] ?? 'chip';
+        if ($paymentMethod === 'qr' && ! filled(config('storefront.face_to_face_qr_image'))) {
+            throw ValidationException::withMessages([
+                'payment_method' => 'The DuitNow QR payment code is not available yet. Please choose cash or try again later.',
+            ]);
+        }
         $seller = User::role('admin')->whereKey($data['seller_id'])->first();
         if (! $seller) {
             throw ValidationException::withMessages(['seller_id' => 'Please select a valid person to buy from.']);
@@ -75,7 +86,7 @@ class CheckoutController extends Controller
         if ($cart === []) {
             return to_route('cart.index')->withErrors(['cart' => 'Your cart is empty.']);
         }
-        if (! config('storefront.chip.ready')) {
+        if ($paymentMethod === 'chip' && ! config('storefront.chip.ready')) {
             return back()->withInput()->withErrors(['payment' => 'Online payment is not available yet. Configure CHIP_API_KEY and CHIP_BRAND_ID to accept payments.']);
         }
 
@@ -101,7 +112,7 @@ class CheckoutController extends Controller
         $items = $pricing->addCommissions($items, $totals['discount']);
         $commissionTotal = round(array_sum(array_column($items, 'commission_amount')), 2);
 
-        $order = DB::transaction(function () use ($data, $items, $products, $cart, $totals, $commissionTotal): Order {
+        $order = DB::transaction(function () use ($data, $paymentMethod, $items, $products, $cart, $totals, $commissionTotal): Order {
             foreach ($products as $product) {
                 $reserved = Product::query()->whereKey($product->id)
                     ->where('is_active', true)
@@ -123,9 +134,17 @@ class CheckoutController extends Controller
                 'delivery_latitude' => $data['delivery_method'] === 'home' ? ($data['delivery_latitude'] ?? null) : null,
                 'delivery_longitude' => $data['delivery_method'] === 'home' ? ($data['delivery_longitude'] ?? null) : null,
                 'status' => 'pending',
+                'payment_provider' => $paymentMethod,
                 'inventory_reserved_at' => now(),
             ]);
         });
+
+        if (in_array($paymentMethod, ['cash', 'qr'], true)) {
+            $request->session()->forget('cart');
+            $beams->notifyAdminsAboutOrderReceived($order);
+
+            return to_route('checkout.confirmation', ['order' => $order]);
+        }
 
         try {
             $checkout = $chip->createCheckout($order, $pricing);
@@ -149,6 +168,16 @@ class CheckoutController extends Controller
         $beams->notifyAdminsAboutOrderReceived($order);
 
         return redirect()->away($checkout['checkout_url']);
+    }
+
+    public function confirmation(Order $order): View
+    {
+        request()->session()->forget('cart');
+
+        return view('storefront.order-confirmation', [
+            'order' => $order,
+            'paymentQrImage' => config('storefront.face_to_face_qr_image'),
+        ]);
     }
 
     public function retry(Order $order, ChipPaymentGateway $chip, StorefrontPricing $pricing): RedirectResponse
