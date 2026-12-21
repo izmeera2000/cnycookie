@@ -12,8 +12,12 @@ class PusherBeams
 {
     public function isConfigured(): bool
     {
-        return filled(config('services.pusher_beams.instance_id'))
-            && filled(config('services.pusher_beams.secret_key'));
+        $instanceId = trim((string) config('services.pusher_beams.instance_id'));
+        $secretKey = trim((string) config('services.pusher_beams.secret_key'));
+
+        return $instanceId !== ''
+            && $secretKey !== ''
+            && strlen($secretKey) >= 32;
     }
 
     /**

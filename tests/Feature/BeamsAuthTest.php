@@ -12,6 +12,16 @@ class BeamsAuthTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_beams_is_not_configured_when_the_secret_is_too_short(): void
+    {
+        config([
+            'services.pusher_beams.instance_id' => 'test-instance',
+            'services.pusher_beams.secret_key' => 'too-short',
+        ]);
+
+        $this->assertFalse(app(PusherBeams::class)->isConfigured());
+    }
+
     public function test_admins_can_get_a_beams_token_for_their_own_account(): void
     {
         config([
