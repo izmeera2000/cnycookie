@@ -3,10 +3,12 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Events\NotificationTest;
 use App\Mail\CollectionReady;
 use App\Models\Order;
 use App\Models\Product;
 use App\Services\ChipPaymentGateway;
+use App\Services\PusherBeams;
 use App\Services\StorefrontPricing;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Client\ConnectionException;
@@ -215,6 +217,75 @@ class AdminController extends Controller
             ]);
 
         return response()->json(['notifications' => $notifications]);
+    }
+
+    public function notificationTest(): View
+    {
+        $pusher = config('broadcasting.connections.pusher');
+
+        return view('admin.notification-test', [
+            'channelConfigured' => config('broadcasting.default') === 'pusher'
+                && filled($pusher['app_id'] ?? null)
+                && filled($pusher['key'] ?? null)
+                && filled($pusher['secret'] ?? null)
+                && filled($pusher['options']['cluster'] ?? null),
+            'beamsConfigured' => filled(config('services.pusher_beams.instance_id'))
+                && filled(config('services.pusher_beams.secret_key')),
+            'isHttps' => request()->isSecure(),
+        ]);
+    }
+
+    public function testPusherChannel(): JsonResponse
+    {
+        $pusher = config('broadcasting.connections.pusher');
+        if (config('broadcasting.default') !== 'pusher'
+            || ! filled($pusher['app_id'] ?? null)
+            || ! filled($pusher['key'] ?? null)
+            || ! filled($pusher['secret'] ?? null)
+            || ! filled($pusher['options']['cluster'] ?? null)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Pusher Channels credentials are not configured.',
+            ], 503);
+        }
+
+        try {
+            event(new NotificationTest());
+            return response()->json([
+                'success' => true,
+                'message' => 'Test event sent to the admin-orders channel.',
+            ]);
+        } catch (Throwable $exception) {
+            report($exception);
+            return response()->json([
+                'success' => false,
+                'message' => 'Pusher Channels rejected the test event.',
+            ], 502);
+        }
+    }
+
+    public function testPusherBeams(Request $request, PusherBeams $beams): JsonResponse
+    {
+        if (! $beams->isConfigured()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Pusher Beams credentials are not configured.',
+            ], 503);
+        }
+
+        try {
+            $beams->sendTestNotificationToUser((string) $request->user()->getAuthIdentifier());
+            return response()->json([
+                'success' => true,
+                'message' => 'Test browser notification sent to your subscribed devices.',
+            ]);
+        } catch (Throwable $exception) {
+            report($exception);
+            return response()->json([
+                'success' => false,
+                'message' => 'Pusher Beams rejected the test notification.',
+            ], 502);
+        }
     }
 
     public function updateOrder(Request $request, Order $order, ChipPaymentGateway $chip): RedirectResponse

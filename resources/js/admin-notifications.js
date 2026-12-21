@@ -33,11 +33,16 @@ if (config?.enabled) {
 }
 
 function initializeBrowserPush() {
-    if (!beamsConfig?.enabled || !pushToggle || !pushStatus) {
+    if (!beamsConfig?.enabled) {
         return;
     }
 
     beamsClient = new PusherPushNotifications.Client({ instanceId: beamsConfig.instanceId });
+    initializeBeamsTestPage();
+
+    if (!pushToggle || !pushStatus) {
+        return;
+    }
 
     if (!('Notification' in window) || !('serviceWorker' in navigator)) {
         pushToggle.disabled = true;
@@ -61,6 +66,62 @@ function initializeBrowserPush() {
         }).catch((error) => {
             console.error('Unable to check browser notification status.', error);
             pushStatus.textContent = 'Browser notification status could not be checked.';
+        });
+    }
+
+    function initializeBeamsTestPage() {
+        const enableButton = document.getElementById('beams-test-enable');
+        const sendButton = document.getElementById('beams-test-send');
+        const status = document.getElementById('beams-test-status');
+        if (!enableButton || !sendButton || !status) {
+            return;
+        }
+
+        if (!('Notification' in window) || !('serviceWorker' in navigator)) {
+            enableButton.disabled = true;
+            status.textContent = 'Browser notifications are not supported here.';
+            return;
+        }
+
+        enableButton.addEventListener('click', async () => {
+            enableButton.disabled = true;
+            status.textContent = 'Enabling browser notifications...';
+            try {
+                await beamsClient.start();
+                const tokenProvider = new PusherPushNotifications.TokenProvider({ url: beamsConfig.authEndpoint });
+                await beamsClient.setUserId(beamsConfig.userId, tokenProvider);
+                status.textContent = 'This browser is subscribed to Pusher Beams.';
+                status.className = 'mt-3 mb-0 text-success';
+            } catch (error) {
+                console.error('Unable to enable Pusher Beams test notifications.', error);
+                status.textContent = 'Browser notifications could not be enabled. Check notification permissions.';
+                status.className = 'mt-3 mb-0 text-danger';
+            } finally {
+                enableButton.disabled = false;
+            }
+        });
+
+        sendButton.addEventListener('click', async () => {
+            sendButton.disabled = true;
+            status.textContent = 'Sending Pusher Beams test...';
+            try {
+                const response = await fetch('/admin/notifications/test/beams', {
+                    method: 'POST',
+                    headers: {
+                        'Accept': 'application/json',
+                        'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content,
+                    },
+                    credentials: 'same-origin',
+                });
+                const data = await response.json();
+                status.textContent = data.message;
+                status.className = data.success ? 'mt-3 mb-0 text-success' : 'mt-3 mb-0 text-danger';
+            } catch (error) {
+                status.textContent = 'The Pusher Beams test could not be sent.';
+                status.className = 'mt-3 mb-0 text-danger';
+            } finally {
+                sendButton.disabled = false;
+            }
         });
     }
 

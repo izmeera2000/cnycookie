@@ -61,6 +61,24 @@ class PusherBeams
         }
     }
 
+    public function sendTestNotificationToUser(string $userId): void
+    {
+        if (! $this->isConfigured()) {
+            throw new \RuntimeException('Pusher Beams is not configured.');
+        }
+
+        $this->client()->publishToUsers([$userId], [
+            'web' => [
+                'notification' => [
+                    'title' => 'Pusher Beams test',
+                    'body' => 'Browser push notifications are working.',
+                    'icon' => asset('images/tsiahjiuzhi-logo.svg'),
+                    'deep_link' => route('admin.notifications.test'),
+                ],
+            ],
+        ]);
+    }
+
     private function client(): PushNotifications
     {
         return new PushNotifications([
