@@ -14,6 +14,7 @@ return Application::configure(basePath: dirname(__DIR__))
         'middleware' => ['web', 'auth', 'role:admin'],
     ])
     ->withMiddleware(function (Middleware $middleware) {
+        $middleware->trustProxies(at: '*');
         $middleware->alias([
             'role' => \Spatie\Permission\Middleware\RoleMiddleware::class,
         ]);

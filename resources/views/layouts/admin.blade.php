@@ -102,14 +102,14 @@
                 && filled($pusherCluster),
             'key' => $pusherKey,
             'cluster' => $pusherCluster,
-            'authEndpoint' => url('/broadcasting/auth'),
+            'authEndpoint' => '/broadcasting/auth',
             'csrfToken' => csrf_token(),
-            'notificationsEndpoint' => route('admin.notifications.index'),
+            'notificationsEndpoint' => '/admin/notifications',
             'beams' => [
                 'enabled' => filled(config('services.pusher_beams.instance_id'))
                     && filled(config('services.pusher_beams.secret_key')),
                 'instanceId' => config('services.pusher_beams.instance_id'),
-                'authEndpoint' => route('admin.beams.auth'),
+                'authEndpoint' => '/admin/beams-auth',
                 'userId' => (string) auth()->id(),
             ],
         ];
