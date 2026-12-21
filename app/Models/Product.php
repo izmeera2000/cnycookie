@@ -15,6 +15,7 @@ class Product extends Model
         'category',
         'description',
         'price',
+        'commission_rate',
         'image_url',
         'stock',
         'is_featured',
@@ -25,6 +26,7 @@ class Product extends Model
     {
         return [
             'price' => 'decimal:2',
+            'commission_rate' => 'decimal:2',
             'is_featured' => 'boolean',
             'is_active' => 'boolean',
         ];

@@ -23,13 +23,13 @@
         <div class="table-responsive">
             <table class="table admin-table align-middle">
                 <thead>
-                    <tr><th>Cookie</th><th>Category</th><th>Price</th><th>Stock</th><th>Visibility</th><th>Actions</th></tr>
+                    <tr><th>Cookie</th><th>Category</th><th>Price</th><th>Commission</th><th>Stock</th><th>Visibility</th><th>Actions</th></tr>
                 </thead>
                 <tbody id="product-table-body">
                     @forelse ($products as $product)
                         @include('admin.partials.product-row', ['product' => $product])
                     @empty
-                        <tr data-empty-products><td colspan="6" class="admin-empty">Add a cookie to start your festive menu.</td></tr>
+                        <tr data-empty-products><td colspan="7" class="admin-empty">Add a cookie to start your festive menu.</td></tr>
                     @endforelse
                 </tbody>
             </table>

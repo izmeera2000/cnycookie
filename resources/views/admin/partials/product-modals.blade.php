@@ -21,6 +21,7 @@
                             </select>
                         </label>
                         <label>Price (RM)<input class="form-control" name="price" type="number" step="0.01" min="0.01" max="9999" required></label>
+                        <label>Commission (%)<input class="form-control" name="commission_rate" type="number" step="0.01" min="0" max="100" value="0" required></label>
                         <label>Stock (jars)<input class="form-control" name="stock" type="number" min="0" max="10000" required></label>
                         <label class="product-modal-wide">Image URL<input class="form-control" name="image_url" type="url" required placeholder="https://..."></label>
                         <label class="product-modal-wide">Short description<textarea class="form-control" name="description" rows="3" maxlength="500" required></textarea></label>
@@ -62,6 +63,7 @@
                             </select>
                         </label>
                         <label>Price (RM)<input class="form-control" name="price" type="number" min="0.01" max="9999" step="0.01" required></label>
+                        <label>Commission (%)<input class="form-control" name="commission_rate" type="number" step="0.01" min="0" max="100" required></label>
                         <label>Stock (jars)<input class="form-control" name="stock" type="number" min="0" max="10000" required></label>
                         <label class="product-modal-wide">Image URL<input class="form-control" name="image_url" type="url" required></label>
                         <label class="product-modal-wide">Short description<textarea class="form-control" name="description" rows="3" maxlength="500" required></textarea></label>

@@ -15,6 +15,7 @@ document.addEventListener('DOMContentLoaded', () => {
         editForm.elements.name.value = trigger.dataset.name;
         editForm.elements.category.value = trigger.dataset.category;
         editForm.elements.price.value = trigger.dataset.price;
+        editForm.elements.commission_rate.value = trigger.dataset.commissionRate;
         editForm.elements.stock.value = trigger.dataset.stock;
         editForm.elements.image_url.value = trigger.dataset.imageUrl;
         editForm.elements.description.value = trigger.dataset.description;

@@ -114,7 +114,7 @@
 
     <section class="card admin-panel">
         <div class="admin-panel-heading"><div><h2>All orders</h2><p>{{ $orders->total() }} orders · newest first</p></div></div>
-        <div class="table-responsive"><table class="table admin-table orders-table align-middle"><thead><tr><th>Order</th><th>Customer</th><th>Buying from</th><th>Cookies</th><th>Placed</th><th>Total</th><th>Payment</th><th>Status</th><th>Update</th><th>Receipt</th><th>Waybill</th></tr></thead><tbody>
+        <div class="table-responsive"><table class="table admin-table orders-table align-middle"><thead><tr><th>Order</th><th>Customer</th><th>Buying from</th><th>Cookies</th><th>Placed</th><th>Total</th><th>Commission</th><th>Payment</th><th>Status</th><th>Update</th><th>Receipt</th><th>Waybill</th></tr></thead><tbody>
             @forelse ($orders as $order)
                 <tr>
                     <td class="order-number">{{ $order->order_number }}<small>{{ $order->email }}</small></td>
@@ -123,6 +123,7 @@
                     <td>{{ collect($order->items)->sum('quantity') }} jars</td>
                     <td>{{ $order->created_at->format('d M · H:i') }}</td>
                     <td>RM {{ number_format($order->total, 2) }}@if ($order->delivery_fee > 0)<small>Includes RM {{ number_format($order->delivery_fee, 2) }} delivery</small>@endif</td>
+                    <td>RM {{ number_format($order->commission_total, 2) }}@if (! $order->paid_at)<small>Pending payment</small>@endif</td>
                     <td>
                         @if ($order->payment_provider === 'qr')
                             DuitNow QR
@@ -155,7 +156,7 @@
                     </td>
                 </tr>
             @empty
-                <tr><td colspan="10" class="admin-empty">Your festive orders will show up here.</td></tr>
+                <tr><td colspan="12" class="admin-empty">Your festive orders will show up here.</td></tr>
             @endforelse
         </tbody></table></div>
         <div class="admin-pagination">{{ $orders->links() }}</div>

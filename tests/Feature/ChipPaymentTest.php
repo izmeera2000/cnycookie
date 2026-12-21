@@ -35,7 +35,13 @@ class ChipPaymentTest extends TestCase
 
     public function test_checkout_creates_a_chip_purchase_in_myr_cents(): void
     {
-        $product = $this->createProduct();
+        $product = $this->createProduct(['commission_rate' => 10]);
+        $otherProduct = $this->createProduct([
+            'name' => 'Almond Cookies',
+            'slug' => 'almond-cookies',
+            'price' => 30,
+            'commission_rate' => 20,
+        ]);
         $seller = $this->createAdmin();
         $beams = \Mockery::mock(PusherBeams::class);
         $beams->shouldReceive('notifyAdminsAboutOrderReceived')->once()->with(\Mockery::on(
@@ -50,7 +56,7 @@ class ChipPaymentTest extends TestCase
             ], 201),
         ]);
 
-        $this->withSession(['cart' => [$product->id => 2]])
+        $this->withSession(['cart' => [$product->id => 2, $otherProduct->id => 1]])
             ->post('/checkout', [
                 'seller_id' => $seller->id,
                 'customer_name' => 'Jamie Tan',
@@ -63,12 +69,16 @@ class ChipPaymentTest extends TestCase
 
         $this->assertDatabaseHas('orders', [
             'chip_purchase_id' => 'chip-purchase-123',
-            'total' => '70.00',
+            'total' => '95.00',
+            'commission_total' => '12.50',
             'delivery_fee' => '0.00',
             'status' => 'pending',
             'delivery_latitude' => null,
             'delivery_longitude' => null,
         ]);
+        $order = Order::query()->where('chip_purchase_id', 'chip-purchase-123')->sole();
+        $this->assertEquals(6.5, $order->items[0]['commission_amount']);
+        $this->assertEquals(6, $order->items[1]['commission_amount']);
 
         Http::assertSent(fn (Request $request) => str_ends_with($request->url(), '/api/v1/purchases/')
             && $request['purchase']['currency'] === 'MYR'
@@ -339,19 +349,20 @@ class ChipPaymentTest extends TestCase
             ->assertHeader('content-type', 'application/pdf');
     }
 
-    private function createProduct(): Product
+    private function createProduct(array $attributes = []): Product
     {
-        return Product::create([
+        return Product::create(array_merge([
             'name' => 'Pineapple Tarts',
             'slug' => 'pineapple-tarts',
             'category' => 'Traditional',
             'description' => 'Buttery pineapple cookies.',
             'price' => 35,
+            'commission_rate' => 0,
             'image_url' => 'https://example.test/tarts.jpg',
             'stock' => 10,
             'is_featured' => true,
             'is_active' => true,
-        ]);
+        ], $attributes));
     }
 
     private function createOrder(array $attributes = []): Order

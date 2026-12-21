@@ -26,6 +26,7 @@ class Order extends Model
         'discount',
         'delivery_fee',
         'total',
+        'commission_total',
         'status',
         'payment_provider',
         'chip_purchase_id',
@@ -44,6 +45,7 @@ class Order extends Model
             'delivery_latitude' => 'decimal:7',
             'delivery_longitude' => 'decimal:7',
             'total' => 'decimal:2',
+            'commission_total' => 'decimal:2',
             'inventory_reserved_at' => 'datetime',
             'paid_at' => 'datetime',
         ];

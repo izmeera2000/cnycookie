@@ -38,6 +38,8 @@ class AdminManualOrderTest extends TestCase
         $this->assertSame('5.00', $order->discount);
         $this->assertSame('8.00', $order->delivery_fee);
         $this->assertSame('108.00', $order->total);
+        $this->assertSame('10.00', $order->commission_total);
+        $this->assertEquals(10, $order->items[0]['commission_amount']);
         $this->assertDatabaseHas('products', ['id' => $product->id, 'stock' => 7]);
 
         $this->get(route('admin.orders'))
@@ -48,6 +50,9 @@ class AdminManualOrderTest extends TestCase
         $this->actingAs($admin)->patch(route('admin.orders.update', $order), ['status' => 'paid'])->assertRedirect();
         $this->assertSame('paid', $order->fresh()->status);
         $this->assertNotNull($order->fresh()->paid_at);
+        $this->actingAs($admin)->get(route('admin.dashboard'))->assertOk()
+            ->assertSee('Your commissions')
+            ->assertSee('RM 10.00');
     }
 
     public function test_admin_can_create_an_unpaid_duitnow_qr_order_and_confirm_transfer_later(): void
@@ -183,6 +188,7 @@ class AdminManualOrderTest extends TestCase
             'category' => 'Traditional',
             'description' => 'Buttery pineapple cookies.',
             'price' => 35,
+            'commission_rate' => 10,
             'image_url' => 'https://example.test/tarts.jpg',
             'stock' => 10,
             'is_featured' => true,

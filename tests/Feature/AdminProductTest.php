@@ -32,7 +32,7 @@ class AdminProductTest extends TestCase
             ->assertJsonPath('message', 'Cookie added to the menu.')
             ->assertJsonStructure(['product_id', 'product_html']);
 
-        $this->assertDatabaseHas('products', ['name' => 'New Year Almond Bites']);
+        $this->assertDatabaseHas('products', ['name' => 'New Year Almond Bites', 'commission_rate' => '7.50']);
     }
 
     public function test_admin_can_update_a_product_with_ajax(): void
@@ -48,7 +48,11 @@ class AdminProductTest extends TestCase
             ->assertJsonPath('product_id', $product->id)
             ->assertJsonStructure(['product_html']);
 
-        $this->assertDatabaseHas('products', ['id' => $product->id, 'name' => 'Updated Almond Bites']);
+        $this->assertDatabaseHas('products', [
+            'id' => $product->id,
+            'name' => 'Updated Almond Bites',
+            'commission_rate' => '7.50',
+        ]);
     }
 
     public function test_ajax_product_validation_returns_field_errors(): void
@@ -56,7 +60,15 @@ class AdminProductTest extends TestCase
         $this->actingAs($this->admin())
             ->postJson(route('admin.products.store'), ['name' => ''])
             ->assertUnprocessable()
-            ->assertJsonValidationErrors(['name', 'category', 'price', 'stock', 'image_url', 'description']);
+            ->assertJsonValidationErrors(['name', 'category', 'price', 'commission_rate', 'stock', 'image_url', 'description']);
+    }
+
+    public function test_admin_cannot_set_product_commission_above_one_hundred_percent(): void
+    {
+        $this->actingAs($this->admin())
+            ->postJson(route('admin.products.store'), [...$this->productData(), 'commission_rate' => 100.01])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('commission_rate');
     }
 
     private function admin(): User
@@ -75,6 +87,7 @@ class AdminProductTest extends TestCase
             'category' => 'Traditional',
             'description' => 'Crisp almond cookies.',
             'price' => 28,
+            'commission_rate' => 5,
             'image_url' => 'https://example.test/almonds.jpg',
             'stock' => 12,
             'is_featured' => false,
@@ -89,6 +102,7 @@ class AdminProductTest extends TestCase
             'category' => 'Traditional',
             'description' => 'Crunchy almond cookies for the festive table.',
             'price' => 32,
+            'commission_rate' => 7.5,
             'image_url' => 'https://example.test/new-year-almonds.jpg',
             'stock' => 18,
             'is_featured' => true,

@@ -7,6 +7,7 @@
     </td>
     <td>{{ $product->category }}</td>
     <td>RM {{ number_format($product->price, 2) }}</td>
+    <td>{{ number_format($product->commission_rate, 2) }}%</td>
     <td><span class="{{ $product->stock <= 3 ? 'stock-critical' : '' }}">{{ $product->stock }}</span></td>
     <td><span class="status-pill {{ $product->is_active ? 'status-paid' : 'status-cancelled' }}">{{ $product->is_active ? 'Visible' : 'Hidden' }}</span></td>
     <td>
@@ -21,6 +22,7 @@
                 data-name="{{ $product->name }}"
                 data-category="{{ $product->category }}"
                 data-price="{{ $product->price }}"
+                data-commission-rate="{{ $product->commission_rate }}"
                 data-stock="{{ $product->stock }}"
                 data-image-url="{{ $product->image_url }}"
                 data-description="{{ $product->description }}"

@@ -29,10 +29,12 @@ class AdminController extends Controller
     public function dashboard(): View
     {
         $sales = Order::query()->whereNotNull('paid_at')->sum('total');
+        $commissionEarnings = Order::query()->where('seller_id', auth()->id())->whereNotNull('paid_at')->sum('commission_total');
         $orders = Order::query()->latest()->take(6)->get();
 
         return view('admin.dashboard', [
             'sales' => $sales,
+            'commissionEarnings' => $commissionEarnings,
             'orderCount' => Order::query()->count(),
             'pendingCount' => Order::query()->where('status', 'pending')->count(),
             'productCount' => Product::query()->where('is_active', true)->count(),
@@ -148,11 +150,14 @@ class AdminController extends Controller
             'name' => $product->name,
             'price' => (float) $product->price,
             'quantity' => $quantities->get($product->id),
+            'commission_rate' => (float) $product->commission_rate,
         ])->values()->all();
         $totals = $pricing->totals($items, $pricing->deliveryFee($data['delivery_method']));
+        $items = $pricing->addCommissions($items, $totals['discount']);
+        $commissionTotal = round(array_sum(array_column($items, 'commission_amount')), 2);
         $sellerId = $request->user()->id;
 
-        $order = DB::transaction(function () use ($data, $items, $products, $quantities, $totals, $sellerId): Order {
+        $order = DB::transaction(function () use ($data, $items, $products, $quantities, $totals, $sellerId, $commissionTotal): Order {
             foreach ($products as $product) {
                 $quantity = $quantities->get($product->id);
                 $reserved = Product::query()
@@ -178,6 +183,7 @@ class AdminController extends Controller
                 'notes' => $data['notes'] ?? null,
                 'items' => $items,
                 ...$totals,
+                'commission_total' => $commissionTotal,
                 'delivery_address' => $data['delivery_method'] === 'home' ? $data['delivery_address'] : null,
                 'status' => 'pending',
                 'payment_provider' => $data['payment_method'],
@@ -397,6 +403,7 @@ class AdminController extends Controller
             'category' => ['required', 'in:Traditional,Crispy,Assorted'],
             'description' => ['required', 'string', 'max:500'],
             'price' => ['required', 'numeric', 'min:0.01', 'max:9999'],
+            'commission_rate' => ['required', 'numeric', 'min:0', 'max:100'],
             'image_url' => ['required', 'url', 'max:2048'],
             'stock' => ['required', 'integer', 'min:0', 'max:10000'],
             'is_featured' => ['nullable', 'boolean'],

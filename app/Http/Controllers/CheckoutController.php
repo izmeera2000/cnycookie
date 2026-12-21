@@ -95,10 +95,13 @@ class CheckoutController extends Controller
             'name' => $product->name,
             'price' => (float) $product->price,
             'quantity' => (int) $cart[$product->id],
+            'commission_rate' => (float) $product->commission_rate,
         ])->all();
         $totals = $pricing->totals($items, $pricing->deliveryFee($data['delivery_method']));
+        $items = $pricing->addCommissions($items, $totals['discount']);
+        $commissionTotal = round(array_sum(array_column($items, 'commission_amount')), 2);
 
-        $order = DB::transaction(function () use ($data, $items, $products, $cart, $totals): Order {
+        $order = DB::transaction(function () use ($data, $items, $products, $cart, $totals, $commissionTotal): Order {
             foreach ($products as $product) {
                 $reserved = Product::query()->whereKey($product->id)
                     ->where('is_active', true)
@@ -115,6 +118,7 @@ class CheckoutController extends Controller
                 'order_number' => 'CC27-'.Str::upper(Str::random(8)),
                 'items' => $items,
                 ...$totals,
+                'commission_total' => $commissionTotal,
                 'delivery_address' => $data['delivery_method'] === 'home' ? $data['delivery_address'] : null,
                 'delivery_latitude' => $data['delivery_method'] === 'home' ? ($data['delivery_latitude'] ?? null) : null,
                 'delivery_longitude' => $data['delivery_method'] === 'home' ? ($data['delivery_longitude'] ?? null) : null,

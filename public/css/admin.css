@@ -48,7 +48,7 @@ body { background: #f7f5f2; color: #382723; font-family: Inter, "Segoe UI", Aria
 .dashboard-wave { color: #c33d37; font-size: 22px; }
 .admin-header-button { min-height: 42px; color: #fff; font-size: 13px; }
 .admin-header-button:hover { color: #fff; }
-.admin-stats { gap: 15px; }
+.admin-stats { grid-template-columns: repeat(5,minmax(0,1fr)); gap: 15px; }
 .admin-stats .card { min-width: 0; border: 1px solid #eee4dd; border-radius: 12px; box-shadow: 0 3px 12px #411c1008; }
 .admin-stats .widget-stat { padding: 17px; }
 .admin-stats .widget-stat-value { color: #3b2622; font-size: 23px; font-weight: 750; }
