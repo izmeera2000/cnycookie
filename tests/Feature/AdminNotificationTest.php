@@ -8,6 +8,7 @@ use App\Models\User;
 use App\Services\PusherBeams;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Http;
 use Spatie\Permission\Models\Role;
 use Tests\TestCase;
 
@@ -15,22 +16,24 @@ class AdminNotificationTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_admins_can_load_recent_paid_orders_as_notifications_without_pusher(): void
+    public function test_admins_can_load_recent_orders_as_notifications_without_pusher(): void
     {
         config(['broadcasting.default' => 'null']);
         $admin = User::factory()->create();
         $admin->assignRole(Role::findOrCreate('admin', 'web'));
 
-        $this->createOrder('CC27-NOTIFY-OLD', now()->subHours(2));
-        $this->createOrder('CC27-NOTIFY-NEW', now());
-        $this->createOrder('CC27-NOTIFY-PENDING', null);
+        $this->createOrder('CC27-NOTIFY-OLD', now()->subHours(2), now()->subHours(2));
+        $this->createOrder('CC27-NOTIFY-NEW', now(), now()->subHour());
+        $this->createOrder('CC27-NOTIFY-PENDING', null, now());
 
         $this->actingAs($admin)
             ->getJson(route('admin.notifications.index'))
             ->assertOk()
-            ->assertJsonCount(2, 'notifications')
-            ->assertJsonPath('notifications.0.order_number', 'CC27-NOTIFY-NEW')
-            ->assertJsonPath('notifications.1.order_number', 'CC27-NOTIFY-OLD');
+            ->assertJsonCount(3, 'notifications')
+            ->assertJsonPath('notifications.0.order_number', 'CC27-NOTIFY-PENDING')
+            ->assertJsonPath('notifications.0.notification_type', 'order_received')
+            ->assertJsonPath('notifications.1.order_number', 'CC27-NOTIFY-NEW')
+            ->assertJsonPath('notifications.2.order_number', 'CC27-NOTIFY-OLD');
     }
 
     public function test_non_admin_users_cannot_load_order_notifications(): void
@@ -112,9 +115,28 @@ class AdminNotificationTest extends TestCase
             ->assertJson(['success' => true]);
     }
 
-    private function createOrder(string $orderNumber, mixed $paidAt): Order
+    public function test_beams_order_notification_includes_dropdown_data(): void
     {
-        return Order::create([
+        config([
+            'services.pusher_beams.instance_id' => 'test-instance',
+            'services.pusher_beams.secret_key' => 'beams-test-secret-key-at-least-32-chars',
+        ]);
+        Http::fake([
+            '*' => Http::response(['publish_id' => 'test-publish'], 200),
+        ]);
+        $admin = User::factory()->create();
+        $admin->assignRole(Role::findOrCreate('admin', 'web'));
+        $order = $this->createOrder('CC27-BEAMS-NEW', null, now(), $admin->id);
+
+        app(PusherBeams::class)->notifyAdminsAboutOrderReceived($order);
+
+        Http::assertSent(fn ($request): bool => $request->data()['web']['data']['order_number'] === 'CC27-BEAMS-NEW'
+            && $request->data()['web']['data']['notification_type'] === 'order_received');
+    }
+
+    private function createOrder(string $orderNumber, mixed $paidAt, mixed $createdAt, ?int $sellerId = null): Order
+    {
+        $order = Order::create([
             'order_number' => $orderNumber,
             'customer_name' => 'Mei Lin',
             'email' => 'mei@example.test',
@@ -127,6 +149,14 @@ class AdminNotificationTest extends TestCase
             'total' => 35,
             'status' => $paidAt ? 'paid' : 'pending',
             'paid_at' => $paidAt,
+            'seller_id' => $sellerId,
         ]);
+
+        $order->forceFill([
+            'created_at' => $createdAt,
+            'updated_at' => $createdAt,
+        ])->save();
+
+        return $order;
     }
 }

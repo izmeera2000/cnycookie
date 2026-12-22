@@ -11,8 +11,11 @@
                     <form action="{{ route('cart.update', $row['product']) }}" method="post" class="quantity-form" data-cart-form>
                         @csrf @method('PATCH')
                         <label class="sr-only" for="quantity-{{ $row['product']->id }}">Quantity</label>
-                        <input id="quantity-{{ $row['product']->id }}" type="number" name="quantity" min="1" max="{{ $row['product']->stock }}" value="{{ $row['quantity'] }}">
-                        <button class="button button-small button-outline" type="submit">Update</button>
+                        <div class="quantity-stepper">
+                            <button type="button" data-cart-step="-1" aria-label="Decrease quantity" @disabled($row['quantity'] <= 1)>−</button>
+                            <input id="quantity-{{ $row['product']->id }}" type="number" name="quantity" min="1" max="{{ $row['product']->stock }}" value="{{ $row['quantity'] }}" readonly>
+                            <button type="button" data-cart-step="1" aria-label="Increase quantity" @disabled($row['quantity'] >= $row['product']->stock)>+</button>
+                        </div>
                     </form>
                     <strong>RM {{ number_format($row['product']->price * $row['quantity'], 2) }}</strong>
                     <form action="{{ route('cart.destroy', $row['product']) }}" method="post" data-cart-form>@csrf @method('DELETE')<button class="remove-link" type="submit">Remove</button></form>

@@ -12,13 +12,14 @@
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
         integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin="anonymous" defer></script>
     <script src="{{ asset('js/checkout-map.js') }}?v={{ filemtime(public_path('js/checkout-map.js')) }}-{{ filesize(public_path('js/checkout-map.js')) }}" defer></script>
+    <script src="{{ asset('js/checkout-payment.js') }}?v={{ filemtime(public_path('js/checkout-payment.js')) }}-{{ filesize(public_path('js/checkout-payment.js')) }}" defer></script>
 @endpush
 
 @section('content')
     <section class="section container checkout-section">
         <div class="section-heading"><div><span class="eyebrow">A few little details</span><h1>Ready for a lucky delivery?</h1></div></div>
         <div class="checkout-layout">
-            <form class="form-card checkout-form" id="checkout-form" action="{{ route('checkout.store') }}" method="post">
+            <form class="form-card checkout-form" id="checkout-form" action="{{ route('checkout.store') }}" method="post" enctype="multipart/form-data">
                 @csrf
                 <span class="step-tag"><b>1</b> Your details</span>
                 <label for="customer_name">Full name <span>*</span></label>
@@ -62,13 +63,21 @@
                         <span><strong>Cash on Delivery / Collection</strong><small>Pay cash when you receive or collect your order.</small></span>
                     </label>
                     <label class="payment-option">
-                        <input type="radio" name="payment_method" value="chip" @checked(old('payment_method') === 'chip') @disabled(! $chipReady)>
-                        <span><strong>DuitNow Online</strong><small>{{ $chipReady ? 'Pay securely online with DuitNow.' : 'Online payment is currently unavailable.' }}</small></span>
+                        <input type="radio" name="payment_method" value="duitnow_online" @checked(old('payment_method') === 'duitnow_online') @disabled(! filled($paymentQrImage))>
+                        <span><strong>DuitNow Online</strong><small>{{ filled($paymentQrImage) ? 'Scan the QR and upload your payment proof.' : 'DuitNow Online is currently unavailable.' }}</small></span>
                     </label>
                     <label class="payment-option">
                         <input type="radio" name="payment_method" value="qr" @checked(old('payment_method') === 'qr') @disabled(! filled($paymentQrImage))>
                         <span><strong>DuitNow on Delivery</strong><small>{{ filled($paymentQrImage) ? 'Pay with DuitNow when you receive or collect your order.' : 'DuitNow on delivery is currently unavailable.' }}</small></span>
                     </label>
+                </div>
+                <div class="payment-proof-panel" id="duitnow-online-proof" hidden>
+                    @if (filled($paymentQrImage))
+                        <img src="{{ asset($paymentQrImage) }}" alt="DuitNow Online payment QR">
+                    @endif
+                    <label for="payment_proof">Upload payment proof <span>*</span></label>
+                    <input id="payment_proof" type="file" name="payment_proof" accept="image/jpeg,image/png,image/webp">
+                    <small>Upload a clear screenshot or photo of your DuitNow payment confirmation.</small>
                 </div>
                 <button class="button button-red button-full" type="submit">Place order <span>→</span></button>
                 <p class="secure-note">Your order will be confirmed after payment is received.</p>

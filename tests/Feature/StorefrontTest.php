@@ -2,10 +2,13 @@
 
 namespace Tests\Feature;
 
+use App\Events\OrderReceived;
 use App\Models\Product;
 use App\Models\User;
 use App\Services\PusherBeams;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Event;
 use Spatie\Permission\Models\Role;
 use Tests\TestCase;
 
@@ -139,6 +142,9 @@ class StorefrontTest extends TestCase
         $this->assertStringContainsString('RM 5.00', $update->json('cart_html'));
         $this->assertStringContainsString('cart-summary-dialog', $update->json('cart_html'));
         $this->assertStringContainsString('data-open-summary="cart-summary-dialog"', $update->json('cart_html'));
+        $this->assertStringContainsString('data-cart-step="-1"', $update->json('cart_html'));
+        $this->assertStringContainsString('data-cart-step="1"', $update->json('cart_html'));
+        $this->assertStringNotContainsString('>Update</button>', $update->json('cart_html'));
 
         $remove = $this->deleteJson("/cart/items/{$product->id}")
             ->assertOk()
@@ -168,6 +174,7 @@ class StorefrontTest extends TestCase
 
     public function test_checkout_accepts_cash_on_delivery_without_chip(): void
     {
+        Event::fake([OrderReceived::class]);
         Role::findOrCreate('admin', 'web');
         $seller = User::factory()->create(['name' => 'Aisyah Seller']);
         $seller->assignRole('admin');
@@ -204,6 +211,7 @@ class StorefrontTest extends TestCase
             'chip_purchase_id' => null,
             'status' => 'pending',
         ]);
+        Event::assertDispatched(OrderReceived::class);
         $order = \App\Models\Order::query()->where('customer_name', 'Jamie Tan')->sole();
         $this->assertSame('2.00', $order->commission_total);
         $this->assertSame('fixed', $order->items[0]['commission_type']);
@@ -280,6 +288,85 @@ class StorefrontTest extends TestCase
         ]);
     }
 
+    public function test_checkout_accepts_duitnow_online_with_payment_proof(): void
+    {
+        config(['storefront.face_to_face_qr_image' => 'images/duitnow-test.png']);
+        Role::findOrCreate('admin', 'web');
+        $seller = User::factory()->create(['name' => 'Aisyah Seller']);
+        $seller->assignRole('admin');
+        $product = Product::create([
+            'name' => 'Kuih Bangkit',
+            'slug' => 'online-kuih-bangkit',
+            'category' => 'Traditional',
+            'description' => 'Coconut biscuits.',
+            'price' => 26,
+            'image_url' => 'https://example.test/bangkit.jpg',
+            'stock' => 10,
+            'is_featured' => false,
+            'is_active' => true,
+        ]);
+        $beams = \Mockery::mock(PusherBeams::class);
+        $beams->shouldReceive('notifyAdminsAboutOrderReceived')->once();
+        $this->app->instance(PusherBeams::class, $beams);
+
+        $proof = UploadedFile::fake()->image('duitnow-payment.jpg');
+        $this->withSession(['cart' => [$product->id => 1]])
+            ->post('/checkout', [
+                'seller_id' => $seller->id,
+                'customer_name' => 'Jamie Tan',
+                'email' => 'jamie@example.test',
+                'phone' => '+60123456789',
+                'delivery_method' => 'collection',
+                'payment_method' => 'duitnow_online',
+                'payment_proof' => $proof,
+            ])
+            ->assertRedirect();
+
+        $order = \App\Models\Order::query()->where('customer_name', 'Jamie Tan')->sole();
+        $this->assertSame('duitnow_online', $order->payment_provider);
+        $this->assertNotNull($order->payment_proof_path);
+        $this->assertFileExists(public_path(ltrim($order->payment_proof_path, '/')));
+
+        $this->get(route('checkout.confirmation', ['order' => $order]))
+            ->assertOk()
+            ->assertSee('Payment proof received')
+            ->assertSee($order->payment_proof_path, false);
+
+        unlink(public_path(ltrim($order->payment_proof_path, '/')));
+    }
+
+    public function test_checkout_requires_payment_proof_for_duitnow_online(): void
+    {
+        config(['storefront.face_to_face_qr_image' => 'images/duitnow-test.png']);
+        Role::findOrCreate('admin', 'web');
+        $seller = User::factory()->create(['name' => 'Aisyah Seller']);
+        $seller->assignRole('admin');
+        $product = Product::create([
+            'name' => 'Kuih Bangkit',
+            'slug' => 'online-proof-kuih-bangkit',
+            'category' => 'Traditional',
+            'description' => 'Coconut biscuits.',
+            'price' => 26,
+            'image_url' => 'https://example.test/bangkit.jpg',
+            'stock' => 10,
+            'is_featured' => false,
+            'is_active' => true,
+        ]);
+
+        $this->withSession(['cart' => [$product->id => 1]])
+            ->post('/checkout', [
+                'seller_id' => $seller->id,
+                'customer_name' => 'Jamie Tan',
+                'email' => 'jamie@example.test',
+                'phone' => '+60123456789',
+                'delivery_method' => 'collection',
+                'payment_method' => 'duitnow_online',
+            ])
+            ->assertSessionHasErrors('payment_proof');
+
+        $this->assertDatabaseCount('orders', 0);
+    }
+
     public function test_checkout_requires_chip_configuration(): void
     {
         config(['storefront.chip.ready' => false]);
@@ -338,12 +425,14 @@ class StorefrontTest extends TestCase
             ->assertSeeInOrder(['Choose a delivery handler', 'Payment'])
             ->assertSee('DuitNow Online')
             ->assertSee('DuitNow on Delivery')
-            ->assertSee('name="payment_method" value="chip"', false)
+            ->assertSee('name="payment_method" value="duitnow_online"', false)
             ->assertSee('name="payment_method" value="qr"', false)
+            ->assertSee('name="payment_proof"', false)
             ->assertSee('<select id="seller_id" name="seller_id" required>', false)
             ->assertSee('Aisyah Seller')
             ->assertSee('id="delivery-address-field"', false)
             ->assertSee('id="delivery-map"', false)
+            ->assertSee('is-checkout', false)
             ->assertSee('name="delivery_latitude"', false)
             ->assertSee('Nominatim')
             ->assertSee('addressField.hidden = !isHomeDelivery;', false)

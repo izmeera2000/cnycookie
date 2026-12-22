@@ -44,8 +44,15 @@
                     <td>RM {{ number_format($order->total, 2) }}@if ($order->delivery_fee > 0)<small>Includes RM {{ number_format($order->delivery_fee, 2) }} delivery</small>@endif</td>
                     <td>RM {{ number_format($order->commission_total, 2) }}@if (! $order->paid_at)<small>Pending payment</small>@endif</td>
                     <td>
-                        @if ($order->payment_provider === 'qr')
-                            DuitNow QR
+                        @if ($order->payment_provider === 'duitnow_online')
+                            DuitNow Online
+                            @if ($order->payment_proof_path)
+                                <a class="admin-order-qr-link" href="{{ asset($order->payment_proof_path) }}" target="_blank" rel="noopener noreferrer">
+                                    <i class="bi bi-image"></i> View proof
+                                </a>
+                            @endif
+                        @elseif ($order->payment_provider === 'qr')
+                            DuitNow on Delivery
                             @if (! $order->paid_at && $paymentQrImage)
                                 <a class="admin-order-qr-link" href="{{ asset($paymentQrImage) }}" target="_blank" rel="noopener noreferrer">
                                     <img src="{{ asset($paymentQrImage) }}" alt="Show DuitNow QR for {{ $order->order_number }}">

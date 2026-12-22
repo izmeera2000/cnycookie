@@ -33,9 +33,18 @@ class AdminAccessTest extends TestCase
         $user->assignRole(Role::findOrCreate('admin', 'web'));
 
         $this->post('/admin/login', ['email' => 'admin@example.test', 'password' => 'secret'])
-            ->assertRedirect(route('admin.dashboard'));
+            ->assertRedirect(route('admin.dashboard'))
+            ->assertSessionHas('admin_just_logged_in', true);
 
         $this->assertAuthenticatedAs($user);
+
+        $this->get(route('admin.dashboard'))
+            ->assertOk()
+            ->assertSee('"promptForNotifications":true', false);
+
+        $this->get(route('admin.dashboard'))
+            ->assertOk()
+            ->assertDontSee('"promptForNotifications":true', false);
     }
 
     public function test_non_admin_user_cannot_log_in(): void

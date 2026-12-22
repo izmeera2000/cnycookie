@@ -42,7 +42,7 @@
         }
     </script>
 </head>
-<body class="{{ request()->routeIs('cart.index', 'checkout.show') ? 'has-mobile-summary' : '' }}">
+<body class="{{ request()->routeIs('checkout.show') ? 'is-checkout ' : '' }}{{ request()->routeIs('cart.index', 'checkout.show') ? 'has-mobile-summary' : '' }}">
     <header class="store-header">
         <div class="container header-inner">
             <a class="brand" href="{{ route('home') }}"><img class="brand-mark" src="{{ asset('images/newlogo.jpeg') }}" alt=""><span>{{ config('app.name') }}</span></a>

@@ -147,6 +147,19 @@ class AdminManualOrderTest extends TestCase
         $this->assertDatabaseHas('products', ['id' => $product->id, 'stock' => 10]);
     }
 
+    public function test_admin_can_mark_duitnow_online_order_paid(): void
+    {
+        $admin = $this->admin();
+        $order = $this->order('CC27-ONLINE1001', 'pending', 'duitnow_online');
+
+        $this->actingAs($admin)
+            ->patch(route('admin.orders.update', $order), ['status' => 'paid'])
+            ->assertRedirect();
+
+        $this->assertSame('paid', $order->fresh()->status);
+        $this->assertNotNull($order->fresh()->paid_at);
+    }
+
     public function test_chip_storefront_orders_cannot_be_manually_marked_paid(): void
     {
         $admin = $this->admin();
@@ -299,7 +312,7 @@ class AdminManualOrderTest extends TestCase
             ->assertDontSee('6 jars');
     }
 
-    private function order(string $number, string $status): Order
+    private function order(string $number, string $status, string $paymentProvider = 'chip'): Order
     {
         return Order::create([
             'order_number' => $number,
@@ -314,7 +327,7 @@ class AdminManualOrderTest extends TestCase
             'total' => 35,
             'commission_total' => 0,
             'status' => $status,
-            'payment_provider' => 'chip',
+            'payment_provider' => $paymentProvider,
             'paid_at' => $status === 'paid' ? now() : null,
         ]);
     }

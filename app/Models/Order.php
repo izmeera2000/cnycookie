@@ -31,6 +31,7 @@ class Order extends Model
         'payment_provider',
         'chip_purchase_id',
         'checkout_url',
+        'payment_proof_path',
         'inventory_reserved_at',
         'paid_at',
     ];

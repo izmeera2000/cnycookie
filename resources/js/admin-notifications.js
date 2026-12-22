@@ -30,6 +30,9 @@ if (config?.enabled) {
     echo.private('admin-orders').listen('.order.confirmed', (order) => {
         addOrderNotification(order, true);
     });
+    echo.private('admin-orders').listen('.order.received', (order) => {
+        addOrderNotification(order, true);
+    });
 }
 
 function initializeBrowserPush() {
@@ -38,6 +41,11 @@ function initializeBrowserPush() {
     }
 
     beamsClient = new PusherPushNotifications.Client({ instanceId: beamsConfig.instanceId });
+    navigator.serviceWorker.addEventListener('message', (event) => {
+        if (event.data?.type === 'pusher-beams-notification' && event.data.order) {
+            addOrderNotification(event.data.order, true);
+        }
+    });
     initializeBeamsTestPage();
 
     if (!pushToggle || !pushStatus) {
@@ -63,11 +71,15 @@ function initializeBrowserPush() {
             if (userId === beamsConfig.userId) {
                 setPushEnabled(true);
                 console.info('[Pusher Beams] Browser registered for admin user.', userId);
+            } else if (beamsConfig.promptForNotifications) {
+                await enableBrowserPush();
             }
         }).catch((error) => {
             console.error('Unable to check browser notification status.', error);
             pushStatus.textContent = 'Browser notification status could not be checked.';
         });
+    } else if (beamsConfig.promptForNotifications) {
+        promptForBrowserNotifications();
     }
 
     function initializeBeamsTestPage() {
@@ -178,21 +190,42 @@ async function toggleBrowserPush() {
             return;
         }
 
-        await beamsClient.start();
-        const tokenProvider = new PusherPushNotifications.TokenProvider({ url: beamsConfig.authEndpoint });
-        await beamsClient.setUserId(beamsConfig.userId, tokenProvider);
-        const subscribedUserId = await beamsClient.getUserId();
-        if (subscribedUserId !== beamsConfig.userId) {
-            throw new Error('Pusher Beams did not save the current admin user subscription.');
-        }
-        console.info('[Pusher Beams] Browser registered for admin user.', subscribedUserId);
-        setPushEnabled(true);
+        await enableBrowserPush();
     } catch (error) {
         console.error('Unable to update browser notification settings.', error);
         pushStatus.textContent = 'Notifications could not be updated. Check browser permissions and try again.';
     } finally {
         pushToggle.disabled = false;
     }
+}
+
+async function promptForBrowserNotifications() {
+    pushStatus.textContent = 'Waiting for notification permission...';
+    try {
+        const permission = await Notification.requestPermission();
+        if (permission !== 'granted') {
+            pushToggle.disabled = true;
+            pushStatus.textContent = 'Notifications are blocked in your browser settings.';
+            return;
+        }
+
+        await enableBrowserPush();
+    } catch (error) {
+        console.error('Unable to enable browser notifications after login.', error);
+        pushStatus.textContent = 'Notifications could not be enabled. Check browser permissions and try again.';
+    }
+}
+
+async function enableBrowserPush() {
+    await beamsClient.start();
+    const tokenProvider = new PusherPushNotifications.TokenProvider({ url: beamsConfig.authEndpoint });
+    await beamsClient.setUserId(beamsConfig.userId, tokenProvider);
+    const subscribedUserId = await beamsClient.getUserId();
+    if (subscribedUserId !== beamsConfig.userId) {
+        throw new Error('Pusher Beams did not save the current admin user subscription.');
+    }
+    console.info('[Pusher Beams] Browser registered for admin user.', subscribedUserId);
+    setPushEnabled(true);
 }
 
 function setPushEnabled(enabled) {
@@ -268,13 +301,15 @@ function addOrderNotification(order, announce = false) {
     content.className = 'admin-notification-copy';
     const title = document.createElement('strong');
     title.className = 'admin-notification-title';
-    title.textContent = `Payment confirmed · ${order.order_number}`;
+    title.textContent = order.notification_type === 'order_received'
+        ? `New order · ${order.order_number}`
+        : `Payment confirmed · ${order.order_number}`;
     const detail = document.createElement('span');
     detail.className = 'admin-notification-meta';
     detail.textContent = `${order.customer_name} · RM ${Number(order.total).toFixed(2)}`;
     const time = document.createElement('small');
     time.className = 'admin-notification-time';
-    time.textContent = formatNotificationTime(order.paid_at);
+    time.textContent = formatNotificationTime(order.paid_at || order.created_at);
     content.append(title, detail, time);
     link.append(icon, content);
     list.prepend(link);
@@ -305,7 +340,9 @@ function addOrderNotification(order, announce = false) {
     row.className = 'd-flex';
     const body = document.createElement('div');
     body.className = 'toast-body';
-    body.textContent = `Payment confirmed: ${label}`;
+    body.textContent = order.notification_type === 'order_received'
+        ? `New order: ${label}`
+        : `Payment confirmed: ${label}`;
     const close = document.createElement('button');
     close.className = 'btn-close me-2 m-auto';
     close.type = 'button';

@@ -70,6 +70,14 @@ class PusherBeams
                         'deep_link' => route('admin.orders'),
                         'hide_notification_if_site_has_focus' => true,
                     ],
+                    'data' => [
+                        'order_number' => $order->order_number,
+                        'customer_name' => $order->customer_name,
+                        'total' => (string) $order->total,
+                        'created_at' => $order->created_at?->toIso8601String(),
+                        'url' => route('admin.orders'),
+                        'notification_type' => 'order_received',
+                    ],
                 ],
             ]);
         } catch (Throwable $exception) {

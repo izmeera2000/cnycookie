@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Events\OrderConfirmed;
+use App\Events\OrderReceived;
 use App\Mail\OrderPaid;
 use App\Models\Order;
 use App\Models\Product;
@@ -16,7 +17,9 @@ use Illuminate\Http\Client\RequestException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\URL;
@@ -54,7 +57,6 @@ class CheckoutController extends Controller
             ...compact('products', 'deliveryMethod', 'homeDeliveryFee', 'sellers'),
             ...$totals,
             'paymentQrImage' => config('storefront.face_to_face_qr_image'),
-            'chipReady' => config('storefront.chip.ready'),
         ]);
     }
 
@@ -70,12 +72,13 @@ class CheckoutController extends Controller
             'delivery_latitude' => ['nullable', 'numeric', 'between:-90,90', 'required_with:delivery_longitude'],
             'delivery_longitude' => ['nullable', 'numeric', 'between:-180,180', 'required_with:delivery_latitude'],
             'notes' => ['nullable', 'string', 'max:1000'],
-            'payment_method' => ['nullable', 'in:cash,qr,chip'],
+            'payment_method' => ['nullable', 'in:cash,qr,chip,duitnow_online'],
+            'payment_proof' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120', 'required_if:payment_method,duitnow_online'],
         ]);
         $paymentMethod = $data['payment_method'] ?? 'chip';
-        if ($paymentMethod === 'qr' && ! filled(config('storefront.face_to_face_qr_image'))) {
+        if (in_array($paymentMethod, ['qr', 'duitnow_online'], true) && ! filled(config('storefront.face_to_face_qr_image'))) {
             throw ValidationException::withMessages([
-                'payment_method' => 'The DuitNow QR payment code is not available yet. Please choose cash or try again later.',
+                'payment_method' => 'The DuitNow QR payment code is not available yet. Please choose another payment method.',
             ]);
         }
         $seller = User::role('admin')->whereKey($data['seller_id'])->first();
@@ -113,35 +116,51 @@ class CheckoutController extends Controller
         $totals = $pricing->totals($items, $pricing->deliveryFee($data['delivery_method']));
         $items = $pricing->addCommissions($items, $totals['discount']);
         $commissionTotal = round(array_sum(array_column($items, 'commission_amount')), 2);
+        $paymentProof = $data['payment_proof'] ?? null;
+        unset($data['payment_proof']);
+        $paymentProofPath = $paymentProof instanceof UploadedFile
+            ? $this->storePaymentProof($paymentProof)
+            : null;
 
-        $order = DB::transaction(function () use ($data, $paymentMethod, $items, $products, $cart, $totals, $commissionTotal): Order {
-            foreach ($products as $product) {
-                $reserved = Product::query()->whereKey($product->id)
-                    ->where('is_active', true)
-                    ->where('stock', '>=', $cart[$product->id])
-                    ->decrement('stock', $cart[$product->id]);
+        try {
+            $order = DB::transaction(function () use ($data, $paymentMethod, $items, $products, $cart, $totals, $commissionTotal, $paymentProofPath): Order {
+                foreach ($products as $product) {
+                    $reserved = Product::query()->whereKey($product->id)
+                        ->where('is_active', true)
+                        ->where('stock', '>=', $cart[$product->id])
+                        ->decrement('stock', $cart[$product->id]);
 
-                if ($reserved !== 1) {
-                    throw ValidationException::withMessages(['cart' => "{$product->name} has just sold out. Please review your cart."]);
+                    if ($reserved !== 1) {
+                        throw ValidationException::withMessages(['cart' => "{$product->name} has just sold out. Please review your cart."]);
+                    }
                 }
+
+                return Order::create([
+                    ...$data,
+                    'order_number' => 'CC27-'.Str::upper(Str::random(8)),
+                    'items' => $items,
+                    ...$totals,
+                    'commission_total' => $commissionTotal,
+                    'delivery_address' => $data['delivery_method'] === 'home' ? $data['delivery_address'] : null,
+                    'delivery_latitude' => $data['delivery_method'] === 'home' ? ($data['delivery_latitude'] ?? null) : null,
+                    'delivery_longitude' => $data['delivery_method'] === 'home' ? ($data['delivery_longitude'] ?? null) : null,
+                    'status' => 'pending',
+                    'payment_provider' => $paymentMethod,
+                    'payment_proof_path' => $paymentProofPath,
+                    'inventory_reserved_at' => now(),
+                ]);
+            });
+        } catch (Throwable $exception) {
+            if ($paymentProofPath) {
+                File::delete(public_path(ltrim($paymentProofPath, '/')));
             }
 
-            return Order::create([
-                ...$data,
-                'order_number' => 'CC27-'.Str::upper(Str::random(8)),
-                'items' => $items,
-                ...$totals,
-                'commission_total' => $commissionTotal,
-                'delivery_address' => $data['delivery_method'] === 'home' ? $data['delivery_address'] : null,
-                'delivery_latitude' => $data['delivery_method'] === 'home' ? ($data['delivery_latitude'] ?? null) : null,
-                'delivery_longitude' => $data['delivery_method'] === 'home' ? ($data['delivery_longitude'] ?? null) : null,
-                'status' => 'pending',
-                'payment_provider' => $paymentMethod,
-                'inventory_reserved_at' => now(),
-            ]);
-        });
+            throw $exception;
+        }
 
-        if (in_array($paymentMethod, ['cash', 'qr'], true)) {
+        $this->broadcastOrderReceived($order);
+
+        if (in_array($paymentMethod, ['cash', 'qr', 'duitnow_online'], true)) {
             $request->session()->forget('cart');
             $beams->notifyAdminsAboutOrderReceived($order);
 
@@ -254,6 +273,19 @@ class CheckoutController extends Controller
         return Pdf::loadView('receipts.pdf', ['order' => $order])->download($order->order_number.'-receipt.pdf');
     }
 
+    private function storePaymentProof(UploadedFile $proof): string
+    {
+        $directory = public_path('images/payment-proofs');
+        File::ensureDirectoryExists($directory);
+
+        $extension = strtolower($proof->getClientOriginalExtension());
+        $extension = in_array($extension, ['jpg', 'jpeg', 'png', 'webp'], true) ? $extension : 'png';
+        $filename = 'payment-proof-'.Str::lower(Str::random(10)).'.'.$extension;
+        $proof->move($directory, $filename);
+
+        return '/images/payment-proofs/'.$filename;
+    }
+
     private function markPaid(Order $order): bool
     {
         return DB::transaction(function () use ($order): bool {
@@ -313,6 +345,34 @@ class CheckoutController extends Controller
             event(new OrderConfirmed($order));
         } catch (Throwable $exception) {
             Log::error('Unable to broadcast a confirmed order to admins.', [
+                'order' => $order->order_number,
+                'error' => $exception->getMessage(),
+            ]);
+        }
+    }
+
+    private function broadcastOrderReceived(Order $order): void
+    {
+        if (config('broadcasting.default') !== 'pusher') {
+            return;
+        }
+
+        $pusher = config('broadcasting.connections.pusher');
+        if (! filled($pusher['app_id'] ?? null)
+            || ! filled($pusher['key'] ?? null)
+            || ! filled($pusher['secret'] ?? null)
+            || ! filled($pusher['options']['cluster'] ?? null)) {
+            Log::warning('Pusher is enabled without complete credentials; the new order alert was not sent.', [
+                'order' => $order->order_number,
+            ]);
+
+            return;
+        }
+
+        try {
+            event(new OrderReceived($order));
+        } catch (Throwable $exception) {
+            Log::error('Unable to broadcast a new order to admins.', [
                 'order' => $order->order_number,
                 'error' => $exception->getMessage(),
             ]);

@@ -98,11 +98,17 @@
             <section class="card admin-panel" aria-labelledby="payment-details-heading">
                 <div class="admin-panel-heading"><div><h2 id="payment-details-heading">Payment</h2><p>{{ $order->paid_at ? 'Paid '.$order->paid_at->format('d M Y · H:i') : 'Payment pending' }}</p></div></div>
                 <dl class="order-show-details">
-                    <div><dt>Method</dt><dd>{{ $order->payment_provider === 'qr' ? 'DuitNow QR' : ucfirst($order->payment_provider) }}</dd></div>
+                    <div><dt>Method</dt><dd>{{ $order->payment_provider === 'duitnow_online' ? 'DuitNow Online' : ($order->payment_provider === 'qr' ? 'DuitNow on Delivery' : ucfirst($order->payment_provider)) }}</dd></div>
                     <div><dt>Commission</dt><dd>RM {{ number_format($order->commission_total, 2) }}</dd></div>
                 </dl>
                 @if ($order->payment_provider === 'qr' && ! $order->paid_at && $paymentQrImage)
                     <img class="order-show-qr" src="{{ asset($paymentQrImage) }}" alt="DuitNow QR payment code">
+                @endif
+                @if ($order->payment_provider === 'duitnow_online' && $order->payment_proof_path)
+                    <a class="button button-outline order-payment-proof-link" href="{{ asset($order->payment_proof_path) }}" target="_blank" rel="noopener noreferrer">
+                        <i class="bi bi-image"></i> View uploaded payment proof
+                    </a>
+                    <img class="order-show-qr" src="{{ asset($order->payment_proof_path) }}" alt="Uploaded DuitNow payment proof">
                 @endif
                 <div class="order-show-actions">
                     @if ($order->paid_at)

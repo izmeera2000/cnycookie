@@ -5,6 +5,25 @@
             return;
         }
 
+        const quantityStep = target.closest('[data-cart-step]');
+        if (quantityStep) {
+            const form = quantityStep.closest('form[data-cart-form]');
+            const input = form?.elements.quantity;
+            if (!form || !(input instanceof HTMLInputElement)) {
+                return;
+            }
+
+            const step = Number(quantityStep.dataset.cartStep);
+            const nextQuantity = Number(input.value) + step;
+            if (nextQuantity < Number(input.min) || nextQuantity > Number(input.max)) {
+                return;
+            }
+
+            input.value = String(nextQuantity);
+            form.requestSubmit();
+            return;
+        }
+
         const trigger = target.closest('[data-open-summary]');
         if (trigger) {
             const dialog = document.getElementById(trigger.dataset.openSummary);
@@ -96,19 +115,18 @@
         }
 
         event.preventDefault();
-        const button = form.querySelector('button[type="submit"]');
-        const originalButtonText = button ? button.textContent : '';
+        const controls = form.querySelectorAll('[data-cart-step], input[name="quantity"]');
+        const body = new FormData(form);
 
-        if (button) {
-            button.disabled = true;
-            button.textContent = 'Working…';
-        }
+        controls.forEach((control) => {
+            control.disabled = true;
+        });
 
         try {
             const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content;
             const response = await window.fetch(form.action, {
                 method: 'POST',
-                body: new FormData(form),
+                body,
                 credentials: 'same-origin',
                 headers: {
                     Accept: 'application/json',
@@ -146,10 +164,9 @@
         } catch (error) {
             showToast(error instanceof Error ? error.message : 'The cart could not be updated.', 'error');
         } finally {
-            if (button) {
-                button.disabled = false;
-                button.textContent = originalButtonText;
-            }
+            controls.forEach((control) => {
+                control.disabled = false;
+            });
         }
     });
 })();

@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Events\NotificationTest;
+use App\Events\OrderReceived;
 use App\Mail\CollectionReady;
 use App\Models\Order;
 use App\Models\Product;
@@ -316,6 +317,12 @@ class AdminController extends Controller
             ]);
         });
 
+        try {
+            event(new OrderReceived($order));
+        } catch (Throwable $exception) {
+            report($exception);
+        }
+
         return to_route('admin.orders.create')
             ->with('created_order_number', $order->order_number)
             ->with('success', $data['payment_method'] === 'cash'
@@ -326,8 +333,7 @@ class AdminController extends Controller
     public function notifications(): JsonResponse
     {
         $notifications = Order::query()
-            ->whereNotNull('paid_at')
-            ->latest('paid_at')
+            ->latest('created_at')
             ->take(10)
             ->get()
             ->map(fn (Order $order): array => [
@@ -335,7 +341,9 @@ class AdminController extends Controller
                 'customer_name' => $order->customer_name,
                 'total' => (float) $order->total,
                 'paid_at' => $order->paid_at?->toIso8601String(),
+                'created_at' => $order->created_at?->toIso8601String(),
                 'url' => route('admin.orders'),
+                'notification_type' => $order->paid_at ? 'payment_confirmed' : 'order_received',
             ]);
 
         return response()->json(['notifications' => $notifications]);
@@ -440,7 +448,7 @@ class AdminController extends Controller
             }
 
             if ($data['status'] === 'paid' && ! $lockedOrder->paid_at) {
-                if (! in_array($lockedOrder->payment_provider, ['cash', 'qr'], true) || $lockedOrder->status !== 'pending') {
+                if (! in_array($lockedOrder->payment_provider, ['cash', 'qr', 'duitnow_online'], true) || $lockedOrder->status !== 'pending') {
                     throw ValidationException::withMessages([
                         'status' => 'Only pending face-to-face cash or QR orders can be manually marked as paid.',
                     ]);
@@ -492,7 +500,7 @@ class AdminController extends Controller
                 : ['paid', 'preparing', 'shipped'])
             : ($order->status === 'cancelled'
                 ? ['cancelled']
-                : (in_array($order->payment_provider, ['cash', 'qr'], true)
+                : (in_array($order->payment_provider, ['cash', 'qr', 'duitnow_online'], true)
                     ? ['pending', 'paid', 'cancelled']
                     : ['pending', 'cancelled']));
     }

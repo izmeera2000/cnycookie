@@ -130,6 +130,7 @@
                 'instanceId' => config('services.pusher_beams.instance_id'),
                 'authEndpoint' => '/admin/beams-auth',
                 'userId' => (string) auth()->id(),
+                'promptForNotifications' => session()->pull('admin_just_logged_in', false),
             ],
         ];
     @endphp

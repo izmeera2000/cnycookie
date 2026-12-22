@@ -41,7 +41,7 @@ class AdminAuthController extends Controller
         RateLimiter::clear($key);
         $request->session()->regenerate();
 
-        return to_route('admin.dashboard');
+        return to_route('admin.dashboard')->with('admin_just_logged_in', true);
     }
 
     public function logout(Request $request): RedirectResponse
