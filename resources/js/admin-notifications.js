@@ -83,6 +83,25 @@ function initializeBrowserPush() {
             return;
         }
 
+        if (Notification.permission === 'denied') {
+            enableButton.disabled = true;
+            status.textContent = 'Notifications are blocked. Allow notifications in your browser settings, then reload this page.';
+            status.className = 'mt-3 mb-0 text-danger';
+            return;
+        }
+
+        if (Notification.permission === 'granted') {
+            beamsClient.getUserId().then((userId) => {
+                if (userId === beamsConfig.userId) {
+                    enableButton.disabled = true;
+                    status.textContent = 'This browser is subscribed to Pusher Beams.';
+                    status.className = 'mt-3 mb-0 text-success';
+                }
+            }).catch((error) => {
+                console.error('Unable to check Pusher Beams test subscription.', error);
+            });
+        }
+
         enableButton.addEventListener('click', async () => {
             enableButton.disabled = true;
             status.textContent = 'Enabling browser notifications...';
@@ -90,6 +109,10 @@ function initializeBrowserPush() {
                 await beamsClient.start();
                 const tokenProvider = new PusherPushNotifications.TokenProvider({ url: beamsConfig.authEndpoint });
                 await beamsClient.setUserId(beamsConfig.userId, tokenProvider);
+                const subscribedUserId = await beamsClient.getUserId();
+                if (subscribedUserId !== beamsConfig.userId) {
+                    throw new Error('Pusher Beams did not save the current admin user subscription.');
+                }
                 status.textContent = 'This browser is subscribed to Pusher Beams.';
                 status.className = 'mt-3 mb-0 text-success';
             } catch (error) {
