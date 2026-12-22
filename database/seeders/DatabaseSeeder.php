@@ -3,9 +3,7 @@
 namespace Database\Seeders;
 
 use App\Models\Product;
-use App\Models\User;
 use Illuminate\Database\Seeder;
-use Spatie\Permission\Models\Role;
 
 class DatabaseSeeder extends Seeder
 {
@@ -14,12 +12,7 @@ class DatabaseSeeder extends Seeder
      */
     public function run(): void
     {
-        Role::findOrCreate('admin', 'web');
-
-        User::query()->updateOrCreate(
-            ['email' => config('storefront.admin_email')],
-            ['name' => config('storefront.admin_name'), 'password' => config('storefront.admin_password')],
-        )->assignRole('admin');
+        $this->call(AdminSeeder::class);
 
         $products = [
             [

@@ -23,7 +23,7 @@ class StorefrontTest extends TestCase
             ->assertSee('<svg', false)
             ->assertSee('store-nav-icon', false)
             ->assertSee('css/storefront.css?v=', false)
-            ->assertSee('images/tsiahjiuzhi-logo.svg')
+            ->assertSee('images/newlogo.jpeg')
             ->assertDontSee('has-mobile-summary', false)
             ->assertSee('property="og:title"', false)
             ->assertSee('rel="canonical"', false)
@@ -202,6 +202,33 @@ class StorefrontTest extends TestCase
         ]);
     }
 
+    public function test_checkout_requires_a_delivery_handler_before_payment(): void
+    {
+        $product = Product::create([
+            'name' => 'Kuih Bangkit',
+            'slug' => 'delivery-handler-kuih-bangkit',
+            'category' => 'Traditional',
+            'description' => 'Coconut biscuits.',
+            'price' => 26,
+            'image_url' => 'https://example.test/bangkit.jpg',
+            'stock' => 10,
+            'is_featured' => false,
+            'is_active' => true,
+        ]);
+
+        $this->withSession(['cart' => [$product->id => 1]])
+            ->post('/checkout', [
+                'customer_name' => 'Jamie Tan',
+                'email' => 'jamie@example.test',
+                'phone' => '+60123456789',
+                'delivery_method' => 'collection',
+                'payment_method' => 'cash',
+            ])
+            ->assertSessionHasErrors('seller_id');
+
+        $this->assertDatabaseCount('orders', 0);
+    }
+
     public function test_checkout_shows_configured_duitnow_qr(): void
     {
         config(['storefront.face_to_face_qr_image' => 'images/duitnow-test.png']);
@@ -298,7 +325,8 @@ class StorefrontTest extends TestCase
             ->assertOk()
             ->assertSee('Home delivery (RM 12.00)')
             ->assertSee('Self-collection (Free)')
-            ->assertSee('Who would you like to buy from?')
+            ->assertSeeInOrder(['Choose a delivery handler', 'Payment'])
+            ->assertSee('<select id="seller_id" name="seller_id" required>', false)
             ->assertSee('Aisyah Seller')
             ->assertSee('id="delivery-address-field"', false)
             ->assertSee('id="delivery-map"', false)

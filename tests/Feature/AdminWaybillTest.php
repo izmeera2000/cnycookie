@@ -62,7 +62,9 @@ class AdminWaybillTest extends TestCase
         $this->get(route('admin.orders'))
             ->assertOk()
             ->assertSee(route('admin.orders.waybill', $homeOrder), false)
-            ->assertSee('Pin ↗')
+            ->assertSee(route('admin.orders.receipt', $homeOrder), false)
+            ->assertSee('aria-label="See more details for '.$homeOrder->order_number.'"', false)
+            ->assertSee('Open delivery pin')
             ->assertDontSee(route('admin.orders.waybill', $collectionOrder), false)
             ->assertSee('Waybill');
     }

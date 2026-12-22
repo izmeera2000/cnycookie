@@ -186,7 +186,10 @@ class ChipPaymentTest extends TestCase
         ]);
         $url = URL::temporarySignedRoute('checkout.return', now()->addHour(), ['order' => $order->order_number]);
 
-        $this->get($url)->assertOk()->assertSee('not confirmed yet');
+        $this->get($url)->assertOk()
+            ->assertSee('not confirmed yet')
+            ->assertSee('Print this page')
+            ->assertSee('window.print()', false);
         $this->assertDatabaseHas('orders', ['id' => $order->id, 'status' => 'pending', 'paid_at' => null]);
         Mail::assertNothingSent();
         Event::assertNothingDispatched();
@@ -209,6 +212,7 @@ class ChipPaymentTest extends TestCase
         $url = URL::temporarySignedRoute('checkout.return', now()->addHour(), ['order' => $order->order_number]);
 
         $this->withSession(['cart' => [1 => 1]])->get($url)->assertOk()->assertSee('Thank you for your order!')
+            ->assertDontSee('Print this page')
             ->assertSessionMissing('cart');
         $this->assertDatabaseHas('orders', ['id' => $order->id, 'status' => 'paid']);
         $this->assertNotNull($order->fresh()->paid_at);

@@ -42,11 +42,14 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::post('/products', [AdminController::class, 'storeProduct'])->name('products.store');
         Route::patch('/products/{product}', [AdminController::class, 'updateProduct'])->name('products.update');
         Route::delete('/products/{product}', [AdminController::class, 'deleteProduct'])->name('products.destroy');
+        Route::get('/orders/create', [AdminController::class, 'createOrder'])->name('orders.create');
         Route::get('/orders', [AdminController::class, 'orders'])->name('orders');
         Route::get('/notifications', [AdminController::class, 'notifications'])->name('notifications.index');
         Route::get('/notifications/test', [AdminController::class, 'notificationTest'])->name('notifications.test');
         Route::post('/notifications/test/channel', [AdminController::class, 'testPusherChannel'])->name('notifications.test.channel');
         Route::post('/notifications/test/beams', [AdminController::class, 'testPusherBeams'])->name('notifications.test.beams');
+        Route::get('/qr-code', [AdminController::class, 'qrCode'])->name('qr-code');
+        Route::post('/qr-code', [AdminController::class, 'updateQrCode'])->name('qr-code.update');
         Route::post('/orders', [AdminController::class, 'storeManualOrder'])->name('orders.store');
         Route::patch('/orders/{order}', [AdminController::class, 'updateOrder'])->name('orders.update');
         Route::get('/receipts/preview', [AdminController::class, 'receiptPreview'])->name('receipts.preview');

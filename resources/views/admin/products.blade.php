@@ -3,7 +3,7 @@
 @section('title', 'Cookie menu')
 
 @section('content')
-    <div class="page-header">
+    <div class="page-header cookie-menu-header">
         <div>
             <h1 class="page-title">Your cookie menu</h1>
             <p class="page-subtitle">Keep the festive favourites fresh and up to date.</p>
@@ -13,7 +13,7 @@
         </button>
     </div>
 
-    <section class="card admin-panel">
+    <section class="card admin-panel cookie-menu-panel">
         <div class="admin-panel-heading">
             <div>
                 <h2>All cookies</h2>
@@ -21,7 +21,7 @@
             </div>
         </div>
         <div class="table-responsive">
-            <table class="table admin-table align-middle">
+            <table class="table admin-table align-middle cookie-menu-table">
                 <thead>
                     <tr><th>Cookie</th><th>Category</th><th>Price</th><th>Commission</th><th>Stock</th><th>Visibility</th><th>Actions</th></tr>
                 </thead>

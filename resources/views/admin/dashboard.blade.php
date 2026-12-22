@@ -38,7 +38,7 @@
 @endsection
 
 @push('scripts')
-    <script src="{{ asset('easyadmin/vendors/apexcharts/apexcharts.min.js') }}"></script>
+    <script src="{{ asset('vendors/apexcharts/apexcharts.min.js') }}"></script>
     <script>
         const chartData = @json($chartOrders);
         const chartLabels = Array.from({length: 7}, (_, index) => {
@@ -58,7 +58,7 @@
             series: [{name: 'Paid sales', data: chartValues}],
             xaxis: {categories: chartLabels, labels: {style: {colors: '#89756e'}}},
             yaxis: {min: 0, max: Math.max(...chartValues, 1), tickAmount: 4, labels: {formatter: (value) => 'RM ' + value.toFixed(0), style: {colors: '#89756e'}}},
-            colors: ['#bd2029'],
+            colors: ['#a93450'],
             stroke: {curve: 'smooth', width: 3},
             fill: {type: 'gradient', gradient: {opacityFrom: .28, opacityTo: .02}},
             dataLabels: {enabled: false},

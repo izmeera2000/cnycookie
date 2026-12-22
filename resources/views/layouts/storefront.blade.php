@@ -8,19 +8,19 @@
     <meta name="description" content="@yield('meta_description', 'Handmade Chinese New Year cookies and festive gift bundles from Tsiahjiuzhi, baked fresh in Malaysia for the 2027 Year of the Fire Goat.')">
     <meta name="robots" content="@yield('meta_robots', 'index,follow')">
     <link rel="canonical" href="{{ url()->current() }}">
-    <meta name="theme-color" content="#bd2029">
+    <meta name="theme-color" content="#a93450">
     <meta property="og:type" content="website">
     <meta property="og:site_name" content="{{ config('app.name') }}">
     <meta property="og:title" content="@yield('title', config('app.name')) · {{ config('app.name') }}">
     <meta property="og:description" content="@yield('meta_description', 'Handmade Chinese New Year cookies and festive gift bundles from Tsiahjiuzhi, baked fresh in Malaysia for the 2027 Year of the Fire Goat.')">
     <meta property="og:url" content="{{ url()->current() }}">
-    <meta property="og:image" content="{{ asset('images/tsiahjiuzhi-logo.svg') }}">
-    <meta property="og:image:alt" content="Tsiahjiuzhi flower logo">
+    <meta property="og:image" content="{{ asset('images/newlogo.jpeg') }}">
+    <meta property="og:image:alt" content="Food Just Know homemade cookies logo">
     <meta name="twitter:card" content="summary">
     <meta name="twitter:title" content="@yield('title', config('app.name')) · {{ config('app.name') }}">
     <meta name="twitter:description" content="@yield('meta_description', 'Handmade Chinese New Year cookies and festive gift bundles from Tsiahjiuzhi, baked fresh in Malaysia for the 2027 Year of the Fire Goat.')">
-    <meta name="twitter:image" content="{{ asset('images/tsiahjiuzhi-logo.svg') }}">
-    <link rel="icon" type="image/svg+xml" href="{{ asset('images/tsiahjiuzhi-logo.svg') }}">
+    <meta name="twitter:image" content="{{ asset('images/newlogo.jpeg') }}">
+    <link rel="icon" type="image/jpeg" href="{{ asset('images/newlogo.jpeg') }}">
     <link rel="preconnect" href="https://images.unsplash.com">
     <link rel="stylesheet" href="{{ asset('css/storefront.css') }}?v={{ filemtime(public_path('css/storefront.css')) }}-{{ filesize(public_path('css/storefront.css')) }}">
     @stack('head')
@@ -36,7 +36,7 @@
                 "name": @json(config('app.name')),
                 "logo": {
                     "@type": "ImageObject",
-                    "url": @json(asset('images/tsiahjiuzhi-logo.svg'))
+                    "url": @json(asset('images/newlogo.jpeg'))
                 }
             }
         }
@@ -45,7 +45,7 @@
 <body class="{{ request()->routeIs('cart.index', 'checkout.show') ? 'has-mobile-summary' : '' }}">
     <header class="store-header">
         <div class="container header-inner">
-            <a class="brand" href="{{ route('home') }}"><img class="brand-mark" src="{{ asset('images/tsiahjiuzhi-logo.svg') }}" alt=""><span>{{ config('app.name') }}</span></a>
+            <a class="brand" href="{{ route('home') }}"><img class="brand-mark" src="{{ asset('images/newlogo.jpeg') }}" alt=""><span>{{ config('app.name') }}</span></a>
             <nav class="store-nav" aria-label="Main navigation">
                 <a class="{{ request()->routeIs('home') ? 'active' : '' }}" href="{{ route('home') }}">
                     <svg class="store-nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7M5 9v12h14V9M9 21v-7h6v7"/></svg><span>Home</span>
@@ -89,7 +89,7 @@
     <main>@yield('content')</main>
     <footer class="store-footer">
         <div class="container footer-inner">
-            <a class="brand" href="{{ route('home') }}"><img class="brand-mark" src="{{ asset('images/tsiahjiuzhi-logo.svg') }}" alt=""><span>{{ config('app.name') }}</span></a>
+            <a class="brand" href="{{ route('home') }}"><img class="brand-mark" src="{{ asset('images/newlogo.jpeg') }}" alt=""><span>{{ config('app.name') }}</span></a>
             <p>Baked with love for a bright Year of the Fire Goat · 2027</p>
             <a href="{{ route('contact') }}">Questions? Say hello</a>
         </div>

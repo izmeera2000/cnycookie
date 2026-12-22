@@ -2,7 +2,7 @@
     <table class="waybill-header">
         <tr>
             <td class="waybill-brand">
-                <img class="waybill-logo" src="{{ $logoDataUri ?? asset('images/tsiahjiuzhi-logo.svg') }}" alt="">
+                <img class="waybill-logo" src="{{ $logoDataUri ?? asset('images/newlogo.jpeg') }}" alt="">
                 <span>{{ config('app.name') }}</span>
                 <small>Festive cookie delivery</small>
             </td>
@@ -22,7 +22,7 @@
             <span>{{ $order->phone }}</span>
             <span>{{ $order->delivery_address }}</span>
             @if ($order->delivery_latitude !== null && $order->delivery_longitude !== null)
-                <span><a href="https://www.openstreetmap.org/?mlat={{ $order->delivery_latitude }}&amp;mlon={{ $order->delivery_longitude }}#map=18/{{ $order->delivery_latitude }}/{{ $order->delivery_longitude }}" style="color:#a51d24;">Open pinned location in OpenStreetMap</a></span>
+                <span><a href="https://www.openstreetmap.org/?mlat={{ $order->delivery_latitude }}&amp;mlon={{ $order->delivery_longitude }}#map=18/{{ $order->delivery_latitude }}/{{ $order->delivery_longitude }}" style="color:#c94f68;">Open pinned location in OpenStreetMap</a></span>
             @endif
         </td>
         <td>

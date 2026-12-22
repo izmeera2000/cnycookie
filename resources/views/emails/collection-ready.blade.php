@@ -15,9 +15,9 @@
                             <table role="presentation" cellpadding="0" cellspacing="0" style="border-collapse:collapse;">
                                 <tr>
                                     <td style="padding-right:10px;">
-                                        <img src="{{ asset('images/tsiahjiuzhi-logo.svg') }}" width="38" height="38" alt="{{ config('app.name') }}" style="display:block;width:38px;height:38px;">
+                                        <img src="{{ asset('images/newlogo.jpeg') }}" width="38" height="38" alt="{{ config('app.name') }}" style="display:block;width:38px;height:38px;border-radius:50%;object-fit:cover;">
                                     </td>
-                                    <td style="color:#a51d24;font-size:17px;font-weight:bold;">{{ config('app.name') }}<br><span style="color:#806b63;font-size:11px;font-weight:normal;">Collection update</span></td>
+                                    <td style="color:#c94f68;font-size:17px;font-weight:bold;">{{ config('app.name') }}<br><span style="color:#806b63;font-size:11px;font-weight:normal;">Collection update</span></td>
                                 </tr>
                             </table>
                         </td>
@@ -28,7 +28,7 @@
                             <h1 style="margin:0 0 10px;color:#382723;font-size:24px;line-height:1.25;">Your cookies are ready, {{ $order->customer_name }}!</h1>
                             <p style="margin:0;color:#6f5c55;font-size:14px;line-height:1.6;">Your self-collection order is ready. Please have your order number available when you come to collect it.</p>
                             <p style="margin:20px 0;padding:14px 16px;background:#fff7f2;border-radius:8px;color:#493832;font-size:14px;">
-                                Order number: <strong style="color:#a51d24;">{{ $order->order_number }}</strong>
+                                Order number: <strong style="color:#c94f68;">{{ $order->order_number }}</strong>
                             </p>
                             <p style="margin:0;color:#6f5c55;font-size:13px;line-height:1.6;">Thank you for choosing {{ config('app.name') }}. We look forward to seeing you!</p>
                         </td>

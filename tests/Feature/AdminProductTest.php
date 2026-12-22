@@ -20,6 +20,8 @@ class AdminProductTest extends TestCase
             ->assertSee('id="addProductModal"', false)
             ->assertSee('id="editProductModal"', false)
             ->assertSee('data-edit-product', false)
+            ->assertSee('class="table admin-table align-middle cookie-menu-table"', false)
+            ->assertSee('data-label="Category"', false)
             ->assertSee('admin-products.js?v=', false)
             ->assertDontSee('<details class="product-edit">', false);
     }

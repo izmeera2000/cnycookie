@@ -28,7 +28,7 @@ class AdminEmailTemplateTest extends TestCase
             ->assertSee('Delivery charge')
             ->assertSee('RM 8.00')
             ->assertSee('RM 103.00')
-            ->assertSee('images/tsiahjiuzhi-logo.svg');
+            ->assertSee('images/newlogo.jpeg');
 
         $this->get(route('admin.receipts.preview'))
             ->assertOk()

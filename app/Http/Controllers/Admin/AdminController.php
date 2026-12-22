@@ -47,6 +47,50 @@ class AdminController extends Controller
         ]);
     }
 
+    public function qrCode(): View
+    {
+        return view('admin.qr-code', [
+            'paymentQrImage' => config('storefront.face_to_face_qr_image'),
+        ]);
+    }
+
+    public function updateQrCode(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'qr_image' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
+        ]);
+
+        $directory = public_path('images');
+        if (! is_dir($directory)) {
+            mkdir($directory, 0755, true);
+        }
+
+        $extension = method_exists($data['qr_image'], 'getClientOriginalExtension')
+            ? strtolower($data['qr_image']->getClientOriginalExtension())
+            : strtolower((string) $data['qr_image']->guessExtension());
+        $extension = in_array($extension, ['jpg', 'jpeg', 'png', 'webp'], true) ? $extension : 'png';
+        $filename = 'face-to-face-qr-'.Str::lower(Str::random(10)).'.'.$extension;
+        $data['qr_image']->move($directory, $filename);
+
+        $relativePath = 'images/'.$filename;
+        File::ensureDirectoryExists(storage_path('app'));
+        File::put(
+            storage_path('app/face-to-face-qr.json'),
+            json_encode(['image' => $relativePath], JSON_THROW_ON_ERROR)
+        );
+
+        $previousImage = config('storefront.face_to_face_qr_image');
+        config()->set('storefront.face_to_face_qr_image', $relativePath);
+
+        if (filled($previousImage)
+            && str_starts_with($previousImage, 'images/face-to-face-qr-')
+            && is_file(public_path($previousImage))) {
+            File::delete(public_path($previousImage));
+        }
+
+        return to_route('admin.qr-code')->with('success', 'DuitNow QR image updated.');
+    }
+
     public function products(): View
     {
         return view('admin.products', ['products' => Product::query()->orderBy('name')->get()]);
@@ -95,10 +139,25 @@ class AdminController extends Controller
 
     public function orders(Request $request): View
     {
-        $createdOrderNumber = $request->session()->get('created_order_number');
+        $data = $request->validate([
+            'status' => ['nullable', Rule::in(['pending', 'paid', 'preparing', 'ready_for_pickup', 'shipped', 'cancelled'])],
+        ]);
+        $status = $data['status'] ?? null;
 
         return view('admin.orders', [
-            'orders' => Order::query()->with('seller')->latest()->paginate(15),
+            'orders' => Order::query()->with('seller')
+                ->when($status, fn ($query) => $query->where('status', $status))
+                ->latest()->paginate(5)->withQueryString(),
+            'status' => $status,
+            'paymentQrImage' => config('storefront.face_to_face_qr_image'),
+        ]);
+    }
+
+    public function createOrder(Request $request): View
+    {
+        $createdOrderNumber = $request->session()->get('created_order_number');
+
+        return view('admin.order-create', [
             'products' => Product::query()->where('is_active', true)->where('stock', '>', 0)->orderBy('name')->get(),
             'createdOrder' => $createdOrderNumber
                 ? Order::query()->where('order_number', $createdOrderNumber)->first()
@@ -194,7 +253,7 @@ class AdminController extends Controller
             ]);
         });
 
-        return to_route('admin.orders')
+        return to_route('admin.orders.create')
             ->with('created_order_number', $order->order_number)
             ->with('success', $data['payment_method'] === 'cash'
                 ? 'Cash order created. Confirm receipt before marking it paid.'
@@ -464,7 +523,7 @@ class AdminController extends Controller
 
     private function pdfLogoDataUri(): string
     {
-        return 'data:image/svg+xml;base64,'.base64_encode(File::get(public_path('images/tsiahjiuzhi-logo.svg')));
+        return 'data:image/jpeg;base64,'.base64_encode(File::get(public_path('images/newlogo.jpeg')));
     }
 
     private function validateProduct(Request $request): array

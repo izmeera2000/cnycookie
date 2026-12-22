@@ -51,7 +51,7 @@ class PusherBeams
                     'notification' => [
                         'title' => config('app.name'),
                         'body' => "Order received: {$order->order_number} · RM ".number_format((float) $order->total, 2),
-                        'icon' => asset('images/tsiahjiuzhi-logo.svg'),
+                        'icon' => asset('images/newlogo.jpeg'),
                         'deep_link' => route('admin.orders'),
                         'hide_notification_if_site_has_focus' => true,
                     ],
@@ -76,7 +76,7 @@ class PusherBeams
                 'notification' => [
                     'title' => 'Pusher Beams test',
                     'body' => 'Browser push notifications are working.',
-                    'icon' => asset('images/tsiahjiuzhi-logo.svg'),
+                    'icon' => asset('images/newlogo.jpeg'),
                     'deep_link' => route('admin.notifications.test'),
                 ],
             ],

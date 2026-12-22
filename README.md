@@ -14,13 +14,13 @@ php artisan migrate --seed
 php artisan serve
 ```
 
-Open `http://localhost:8000`. The seed creates the cookie catalogue and an admin account:
+Open `http://localhost:8000`. The seed creates the cookie catalogue and three admin accounts:
 
 - Admin page: `http://localhost:8000/admin/login`
-- Email: `admin@luckycookie.test`
-- Password: `password`
+- Accounts: `admin@luckycookie.test`, `admin2@luckycookie.test`, `admin3@luckycookie.test`
+- Default password for every account: `password`
 
-Change the admin credentials in `.env` before using a shared or production environment. Re-run `php artisan db:seed` after changing those values to update the seeded admin account.
+Change the `ADMIN_*`, `ADMIN_2_*`, and `ADMIN_3_*` credentials in `.env` before using a shared or production environment. Re-run `php artisan db:seed` after changing those values to update the seeded admin accounts.
 
 ### Open through WAMP
 

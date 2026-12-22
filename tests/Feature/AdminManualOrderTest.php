@@ -27,7 +27,7 @@ class AdminManualOrderTest extends TestCase
             'delivery_address' => '12 Jalan Cempaka, Kuala Lumpur',
             'payment_method' => 'cash',
             'items' => [$product->id => 3],
-        ])->assertRedirect(route('admin.orders'))
+        ])->assertRedirect(route('admin.orders.create'))
             ->assertSessionHas('success', 'Cash order created. Confirm receipt before marking it paid.');
 
         $order = Order::query()->sole();
@@ -42,10 +42,17 @@ class AdminManualOrderTest extends TestCase
         $this->assertEquals(10, $order->items[0]['commission_amount']);
         $this->assertDatabaseHas('products', ['id' => $product->id, 'stock' => 7]);
 
+        $this->get(route('admin.orders.create'))
+            ->assertOk()
+            ->assertSee('Order '.$order->order_number.' created');
+
         $this->get(route('admin.orders'))
             ->assertOk()
-            ->assertSee('Payment pending')
-            ->assertSee('value="paid"', false);
+            ->assertSee('Pending payment')
+            ->assertSee('value="paid"', false)
+            ->assertSee('data-bs-target="#orderDetailsModal'.$order->id.'"', false)
+            ->assertSee('id="orderDetailsModal'.$order->id.'"', false)
+            ->assertSee('id="updateOrderStatusForm'.$order->id.'"', false);
 
         $this->actingAs($admin)->patch(route('admin.orders.update', $order), ['status' => 'paid'])->assertRedirect();
         $this->assertSame('paid', $order->fresh()->status);
@@ -68,7 +75,7 @@ class AdminManualOrderTest extends TestCase
             'delivery_method' => 'collection',
             'payment_method' => 'qr',
             'items' => [$product->id => 1],
-        ])->assertRedirect(route('admin.orders'))
+        ])->assertRedirect(route('admin.orders.create'))
             ->assertSessionHas('success', 'DuitNow QR order created. Show the QR code to the customer and confirm receipt before marking it paid.');
 
         $order = Order::query()->sole();
@@ -78,11 +85,16 @@ class AdminManualOrderTest extends TestCase
         $this->assertSame('pending', $order->status);
         $this->assertNull($order->paid_at);
 
-        $this->get(route('admin.orders'))
+        $this->get(route('admin.orders.create'))
             ->assertOk()
             ->assertSee('DuitNow QR order created')
             ->assertSee('images/merchant-payment-qr.png')
             ->assertSee('Confirm the transfer in your DuitNow account before marking the order paid.');
+
+        $this->get(route('admin.orders'))
+            ->assertOk()
+            ->assertSee('DuitNow QR')
+            ->assertSee('images/merchant-payment-qr.png');
 
         $this->actingAs($admin)->patch(route('admin.orders.update', $order), ['status' => 'paid'])->assertRedirect();
         $this->assertSame('paid', $order->fresh()->status);
@@ -95,14 +107,14 @@ class AdminManualOrderTest extends TestCase
         $admin = $this->admin();
         $product = $this->product();
 
-        $this->actingAs($admin)->from(route('admin.orders'))->post(route('admin.orders.store'), [
+        $this->actingAs($admin)->from(route('admin.orders.create'))->post(route('admin.orders.store'), [
             'customer_name' => 'Jamie Tan',
             'email' => 'jamie@example.test',
             'phone' => '+60123456789',
             'delivery_method' => 'collection',
             'payment_method' => 'qr',
             'items' => [$product->id => 1],
-        ])->assertRedirect(route('admin.orders'))
+        ])->assertRedirect(route('admin.orders.create'))
             ->assertSessionHasErrors('payment_method');
 
         $this->assertDatabaseCount('orders', 0);
@@ -141,14 +153,14 @@ class AdminManualOrderTest extends TestCase
         $admin = $this->admin();
         $product = $this->product();
 
-        $this->actingAs($admin)->from(route('admin.orders'))->post(route('admin.orders.store'), [
+        $this->actingAs($admin)->from(route('admin.orders.create'))->post(route('admin.orders.store'), [
             'customer_name' => 'Jamie Tan',
             'email' => 'jamie@example.test',
             'phone' => '+60123456789',
             'delivery_method' => 'collection',
             'payment_method' => 'cash',
             'items' => [$product->id => 11],
-        ])->assertRedirect(route('admin.orders'))
+        ])->assertRedirect(route('admin.orders.create'))
             ->assertSessionHasErrors('items');
 
         $this->assertDatabaseCount('orders', 0);
@@ -170,6 +182,98 @@ class AdminManualOrderTest extends TestCase
             ])->assertForbidden();
 
         $this->assertDatabaseCount('orders', 0);
+    }
+
+    public function test_admin_order_pages_filter_orders_by_status_and_keep_creation_separate(): void
+    {
+        $admin = $this->admin();
+        $this->order('CC27-PENDING', 'pending');
+        $this->order('CC27-PAID', 'paid');
+
+        $this->actingAs($admin)->get(route('admin.orders', ['status' => 'pending']))
+            ->assertOk()
+            ->assertSee('Filter by status')
+            ->assertSee('CC27-PENDING')
+            ->assertDontSee('CC27-PAID');
+
+        $this->get(route('admin.orders', ['status' => 'paid']))
+            ->assertOk()
+            ->assertSee('CC27-PAID')
+            ->assertDontSee('CC27-PENDING');
+
+        $this->get(route('admin.orders', ['status' => 'unknown']))->assertSessionHasErrors('status');
+
+        $this->get(route('admin.orders.create'))
+            ->assertOk()
+            ->assertSee('Add a face-to-face order')
+            ->assertDontSee('CC27-PENDING')
+            ->assertDontSee('CC27-PAID');
+    }
+
+    public function test_orders_list_shows_five_orders_per_page(): void
+    {
+        $admin = $this->admin();
+
+        for ($number = 1; $number <= 6; $number++) {
+            $order = $this->order('CC27-PAGE'.$number, 'pending');
+            $order->forceFill(['created_at' => now()->subMinutes(6 - $number)])->save();
+        }
+
+        $this->actingAs($admin)->get(route('admin.orders'))
+            ->assertOk()
+            ->assertSee('CC27-PAGE6')
+            ->assertDontSee('CC27-PAGE1')
+            ->assertSee('page=2')
+            ->assertSee('class="page-link"', false)
+            ->assertDontSee('sm:hidden', false)
+            ->assertDontSee('class="w-5 h-5"', false);
+
+        $this->get(route('admin.orders', ['page' => 2]))
+            ->assertOk()
+            ->assertSee('CC27-PAGE1')
+            ->assertDontSee('CC27-PAGE6');
+    }
+
+    public function test_application_timezone_defaults_to_malaysia(): void
+    {
+        $this->assertSame('Asia/Kuala_Lumpur', config('app.timezone'));
+    }
+
+    public function test_order_list_groups_quantities_by_cookie_name(): void
+    {
+        $admin = $this->admin();
+        $order = $this->order('CC27-GROUPED', 'pending');
+        $order->update(['items' => [
+            ['name' => 'Pineapple Tarts', 'quantity' => 2],
+            ['name' => 'Almond Cookies', 'quantity' => 1],
+            ['name' => 'Pineapple Tarts', 'quantity' => 3],
+        ]]);
+
+        $this->actingAs($admin)->get(route('admin.orders'))
+            ->assertOk()
+            ->assertSee('5 × Pineapple Tarts')
+            ->assertSee('1 × Almond Cookies')
+            ->assertDontSee('6 jars');
+    }
+
+    private function order(string $number, string $status): Order
+    {
+        return Order::create([
+            'order_number' => $number,
+            'customer_name' => 'Jamie Tan',
+            'email' => 'jamie@example.test',
+            'phone' => '+60123456789',
+            'delivery_method' => 'collection',
+            'items' => [['product_id' => 1, 'name' => 'Pineapple Tarts', 'price' => 35, 'quantity' => 1]],
+            'subtotal' => 35,
+            'discount' => 0,
+            'delivery_fee' => 0,
+            'total' => 35,
+            'commission_total' => 0,
+            'status' => $status,
+            'payment_provider' => 'chip',
+            'paid_at' => $status === 'paid' ? now() : null,
+        ]);
     }
 
     private function admin(): User

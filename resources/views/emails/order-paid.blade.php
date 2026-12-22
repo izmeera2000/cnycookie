@@ -15,9 +15,9 @@
                             <table role="presentation" cellpadding="0" cellspacing="0" style="border-collapse:collapse;">
                                 <tr>
                                     <td style="padding-right:10px;">
-                                        <img src="{{ asset('images/tsiahjiuzhi-logo.svg') }}" width="38" height="38" alt="{{ config('app.name') }}" style="display:block;width:38px;height:38px;">
+                                        <img src="{{ asset('images/newlogo.jpeg') }}" width="38" height="38" alt="{{ config('app.name') }}" style="display:block;width:38px;height:38px;border-radius:50%;object-fit:cover;">
                                     </td>
-                                    <td style="color:#a51d24;font-size:17px;font-weight:bold;">{{ config('app.name') }}<br><span style="color:#806b63;font-size:11px;font-weight:normal;">Order notification</span></td>
+                                    <td style="color:#c94f68;font-size:17px;font-weight:bold;">{{ config('app.name') }}<br><span style="color:#806b63;font-size:11px;font-weight:normal;">Order notification</span></td>
                                 </tr>
                             </table>
                         </td>
@@ -28,7 +28,7 @@
                             <h1 style="margin:0 0 10px;color:#382723;font-size:24px;line-height:1.25;">Order {{ $order->order_number }} is paid</h1>
                             <p style="margin:0;color:#6f5c55;font-size:14px;line-height:1.6;">CHIP has confirmed payment. Review the order and prepare the cookies for fulfilment.</p>
                             <p style="margin:22px 0 26px;">
-                                <a href="{{ route('admin.orders') }}" style="display:inline-block;padding:11px 18px;border-radius:7px;background:#bd2029;color:#ffffff;font-size:13px;font-weight:bold;text-decoration:none;">Open order dashboard</a>
+                                <a href="{{ route('admin.orders') }}" style="display:inline-block;padding:11px 18px;border-radius:7px;background:#a93450;color:#ffffff;font-size:13px;font-weight:bold;text-decoration:none;">Open order dashboard</a>
                             </p>
 
                             <h2 style="margin:0 0 10px;color:#382723;font-size:16px;">Customer</h2>
@@ -40,9 +40,9 @@
                             <table role="table" aria-label="Order items" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;font-size:13px;">
                                 <thead>
                                     <tr>
-                                        <th align="left" style="padding:10px 8px;background:#af2028;color:#ffffff;">Cookie</th>
-                                        <th align="right" style="padding:10px 8px;background:#af2028;color:#ffffff;">Qty</th>
-                                        <th align="right" style="padding:10px 8px;background:#af2028;color:#ffffff;">Price</th>
+                                        <th align="left" style="padding:10px 8px;background:#a93450;color:#ffffff;">Cookie</th>
+                                        <th align="right" style="padding:10px 8px;background:#a93450;color:#ffffff;">Qty</th>
+                                        <th align="right" style="padding:10px 8px;background:#a93450;color:#ffffff;">Price</th>
                                     </tr>
                                 </thead>
                                 <tbody>
@@ -73,7 +73,7 @@
                                 </tr>
                                 <tr>
                                     <td style="padding:12px 0;color:#6f5c55;font-size:14px;">Total paid</td>
-                                    <td align="right" style="padding:12px 0;color:#a51d24;font-size:18px;font-weight:bold;">RM {{ number_format((float) $order->total, 2) }}</td>
+                                    <td align="right" style="padding:12px 0;color:#c94f68;font-size:18px;font-weight:bold;">RM {{ number_format((float) $order->total, 2) }}</td>
                                 </tr>
                             </table>
 
@@ -86,7 +86,7 @@
                             </p>
                             @if ($order->delivery_method === 'home' && $order->delivery_latitude !== null && $order->delivery_longitude !== null)
                                 <p style="margin:8px 0 0;font-size:12px;">
-                                    <a href="https://www.openstreetmap.org/?mlat={{ $order->delivery_latitude }}&amp;mlon={{ $order->delivery_longitude }}#map=18/{{ $order->delivery_latitude }}/{{ $order->delivery_longitude }}" style="color:#a51d24;">Open delivery pin in OpenStreetMap</a>
+                                    <a href="https://www.openstreetmap.org/?mlat={{ $order->delivery_latitude }}&amp;mlon={{ $order->delivery_longitude }}#map=18/{{ $order->delivery_latitude }}/{{ $order->delivery_longitude }}" style="color:#c94f68;">Open delivery pin in OpenStreetMap</a>
                                 </p>
                             @endif
                             @if ($order->notes)

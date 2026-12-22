@@ -5,12 +5,12 @@
             <span>{{ $product->name }}</span>
         </div>
     </td>
-    <td>{{ $product->category }}</td>
-    <td>RM {{ number_format($product->price, 2) }}</td>
-    <td>{{ number_format($product->commission_rate, 2) }}%</td>
-    <td><span class="{{ $product->stock <= 3 ? 'stock-critical' : '' }}">{{ $product->stock }}</span></td>
-    <td><span class="status-pill {{ $product->is_active ? 'status-paid' : 'status-cancelled' }}">{{ $product->is_active ? 'Visible' : 'Hidden' }}</span></td>
-    <td>
+    <td data-label="Category">{{ $product->category }}</td>
+    <td data-label="Price">RM {{ number_format($product->price, 2) }}</td>
+    <td data-label="Commission">{{ number_format($product->commission_rate, 2) }}%</td>
+    <td data-label="Stock"><span class="{{ $product->stock <= 3 ? 'stock-critical' : '' }}">{{ $product->stock }}</span></td>
+    <td data-label="Visibility"><span class="status-pill {{ $product->is_active ? 'status-paid' : 'status-cancelled' }}">{{ $product->is_active ? 'Visible' : 'Hidden' }}</span></td>
+    <td data-label="Actions">
         <div class="product-actions">
             <button
                 class="button button-outline button-small"

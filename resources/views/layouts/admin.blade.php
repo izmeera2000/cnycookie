@@ -6,16 +6,16 @@
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <meta name="robots" content="noindex,nofollow">
     <title>@yield('title', 'Dashboard') · {{ config('app.name') }}</title>
-    <link rel="icon" type="image/svg+xml" href="{{ asset('images/tsiahjiuzhi-logo.svg') }}">
-    <link rel="stylesheet" href="{{ asset('easyadmin/vendors/bootstrap/css/bootstrap.min.css') }}">
-    <link rel="stylesheet" href="{{ asset('easyadmin/vendors/bootstrap-icons/bootstrap-icons.css') }}">
-    <link rel="stylesheet" href="{{ asset('easyadmin/assets/css/main.css') }}">
+    <link rel="icon" type="image/jpeg" href="{{ asset('images/newlogo.jpeg') }}">
+    <link rel="stylesheet" href="{{ asset('vendors/bootstrap/css/bootstrap.min.css') }}">
+    <link rel="stylesheet" href="{{ asset('vendors/bootstrap-icons/bootstrap-icons.css') }}">
+    <link rel="stylesheet" href="{{ asset('assets/css/main.css') }}">
     <link rel="stylesheet" href="{{ asset('css/admin.css') }}?v={{ filemtime(public_path('css/admin.css')) }}-{{ filesize(public_path('css/admin.css')) }}">
 </head>
 <body>
     <header class="header">
         <div class="header-left">
-            <a href="{{ route('admin.dashboard') }}" class="header-logo"><img class="admin-brand-mark" src="{{ asset('images/tsiahjiuzhi-logo.svg') }}" alt=""><span>{{ config('app.name') }}</span></a>
+            <a href="{{ route('admin.dashboard') }}" class="header-logo"><img class="admin-brand-mark" src="{{ asset('images/newlogo.jpeg') }}" alt=""><span>{{ config('app.name') }}</span></a>
             <button class="sidebar-toggle" type="button" aria-label="Toggle navigation"><i class="bi bi-list"></i></button>
         </div>
         <div class="header-right">
@@ -63,7 +63,7 @@
     <aside class="sidebar">
         <div class="sidebar-header">
             <a href="{{ route('admin.dashboard') }}" class="sidebar-logo">
-                <img class="admin-brand-mark" src="{{ asset('images/tsiahjiuzhi-logo.svg') }}" alt="">
+                <img class="admin-brand-mark" src="{{ asset('images/newlogo.jpeg') }}" alt="">
                 <span class="sidebar-logo-text"><span class="sidebar-logo-name">{{ config('app.name') }}</span><span class="sidebar-logo-tagline">Admin</span></span>
             </a>
             <button class="sidebar-close" type="button" aria-label="Close navigation"><i class="bi bi-x"></i></button>
@@ -72,7 +72,25 @@
             <ul class="nav-menu">
                 <li class="nav-item"><a class="nav-link {{ request()->routeIs('admin.dashboard') ? 'active' : '' }}" href="{{ route('admin.dashboard') }}" data-tooltip="Dashboard"><i class="bi bi-grid-1x2"></i><span>Dashboard</span></a></li>
                 <li class="nav-item"><a class="nav-link {{ request()->routeIs('admin.products') ? 'active' : '' }}" href="{{ route('admin.products') }}" data-tooltip="Products"><i class="bi bi-box-seam"></i><span>Cookie menu</span></a></li>
-                <li class="nav-item"><a class="nav-link {{ request()->routeIs('admin.orders') ? 'active' : '' }}" href="{{ route('admin.orders') }}" data-tooltip="Orders"><i class="bi bi-receipt"></i><span>Orders</span></a></li>
+                @php
+                    $ordersMenuActive = request()->routeIs('admin.orders*');
+                @endphp
+                <li class="nav-item has-submenu {{ $ordersMenuActive ? 'open' : '' }}">
+                    <a class="nav-link {{ $ordersMenuActive ? 'active' : '' }}" href="#" aria-expanded="{{ $ordersMenuActive ? 'true' : 'false' }}" data-tooltip="Orders">
+                        <i class="bi bi-receipt"></i><span>Orders</span><i class="bi bi-chevron-down nav-arrow"></i>
+                    </a>
+                    <ul class="nav-submenu {{ $ordersMenuActive ? 'show' : '' }}">
+                        <li><a class="nav-link {{ request()->routeIs('admin.orders') && ! request()->query('status') ? 'active' : '' }}" href="{{ route('admin.orders') }}">All orders</a></li>
+                        <li><a class="nav-link {{ request()->routeIs('admin.orders') && request()->query('status') === 'pending' ? 'active' : '' }}" href="{{ route('admin.orders', ['status' => 'pending']) }}">Pending payment</a></li>
+                        <li><a class="nav-link {{ request()->routeIs('admin.orders') && request()->query('status') === 'paid' ? 'active' : '' }}" href="{{ route('admin.orders', ['status' => 'paid']) }}">Paid</a></li>
+                        <li><a class="nav-link {{ request()->routeIs('admin.orders') && request()->query('status') === 'preparing' ? 'active' : '' }}" href="{{ route('admin.orders', ['status' => 'preparing']) }}">Preparing</a></li>
+                        <li><a class="nav-link {{ request()->routeIs('admin.orders') && request()->query('status') === 'ready_for_pickup' ? 'active' : '' }}" href="{{ route('admin.orders', ['status' => 'ready_for_pickup']) }}">Ready for pickup</a></li>
+                        <li><a class="nav-link {{ request()->routeIs('admin.orders') && request()->query('status') === 'shipped' ? 'active' : '' }}" href="{{ route('admin.orders', ['status' => 'shipped']) }}">Shipped</a></li>
+                        <li><a class="nav-link {{ request()->routeIs('admin.orders') && request()->query('status') === 'cancelled' ? 'active' : '' }}" href="{{ route('admin.orders', ['status' => 'cancelled']) }}">Cancelled</a></li>
+                        <li><a class="nav-link {{ request()->routeIs('admin.orders.create') ? 'active' : '' }}" href="{{ route('admin.orders.create') }}">Add an order</a></li>
+                    </ul>
+                </li>
+                <li class="nav-item"><a class="nav-link {{ request()->routeIs('admin.qr-code') ? 'active' : '' }}" href="{{ route('admin.qr-code') }}" data-tooltip="QR code"><i class="bi bi-qr-code-scan"></i><span>QR code</span></a></li>
                 <li class="nav-item"><a class="nav-link {{ request()->routeIs('admin.notifications.test') ? 'active' : '' }}" href="{{ route('admin.notifications.test') }}" data-tooltip="Notification test"><i class="bi bi-broadcast"></i><span>Notification test</span></a></li>
                 <li class="nav-item"><a class="nav-link {{ request()->routeIs('admin.receipts.*') ? 'active' : '' }}" href="{{ route('admin.receipts.preview') }}" data-tooltip="Receipt template"><i class="bi bi-file-earmark-pdf"></i><span>Receipt template</span></a></li>
                 <li class="nav-item"><a class="nav-link {{ request()->routeIs('admin.waybills.*') ? 'active' : '' }}" href="{{ route('admin.waybills.preview') }}" data-tooltip="Waybill template"><i class="bi bi-box-seam"></i><span>Waybill template</span></a></li>
@@ -89,9 +107,9 @@
             @yield('content')
         </div>
     </main>
-    <script src="{{ asset('easyadmin/vendors/bootstrap/js/bootstrap.bundle.min.js') }}"></script>
-    <script src="{{ asset('easyadmin/assets/js/main.js') }}"></script>
-    <script src="{{ asset('easyadmin/assets/js/apps-sidebar-toggle.js') }}"></script>
+    <script src="{{ asset('vendors/bootstrap/js/bootstrap.bundle.min.js') }}"></script>
+    <script src="{{ asset('assets/js/main.js') }}"></script>
+    <script src="{{ asset('assets/js/apps-sidebar-toggle.js') }}"></script>
     @php
         $pusherKey = config('broadcasting.connections.pusher.key');
         $pusherCluster = config('broadcasting.connections.pusher.options.cluster');

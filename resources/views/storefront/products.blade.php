@@ -5,7 +5,18 @@
 
 @section('content')
     <section class="page-banner">
-        <div class="container page-banner-inner"><span class="eyebrow">A little joy in every jar</span><h1>Our festive cookies</h1><p>Traditional flavours, made fresh for sharing.</p></div>
+        <div class="container page-banner-inner">
+            <div class="page-banner-copy">
+                <span class="eyebrow">A little joy in every jar</span>
+                <h1>Our festive cookies</h1>
+                <p>Traditional flavours, made fresh for sharing.</p>
+            </div>
+            @if ($products->isNotEmpty())
+                <div class="page-banner-photo">
+                    <img src="{{ $products->first()->image_url }}" alt="{{ $products->first()->name }}">
+                </div>
+            @endif
+        </div>
     </section>
     <section class="section container catalog-layout">
         <aside class="category-sidebar">

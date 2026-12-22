@@ -26,6 +26,9 @@
             @elseif ($order->checkout_url)
                 <a class="button button-red" href="{{ $order->checkout_url }}">Return to CHIP checkout</a>
             @endif
+            @if ($order->status !== 'paid')
+                <button class="button button-outline confirmation-print-button" type="button" onclick="window.print()">Print this page</button>
+            @endif
             <a class="text-link confirmation-home" href="{{ route('home') }}">Back to the cookie house</a>
         </div>
     </section>

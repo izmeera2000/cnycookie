@@ -5,20 +5,20 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="robots" content="noindex,nofollow">
     <title>Login · {{ config('app.name') }}</title>
-    <link rel="icon" type="image/svg+xml" href="{{ asset('images/tsiahjiuzhi-logo.svg') }}">
-    <link rel="stylesheet" href="{{ asset('easyadmin/vendors/bootstrap/css/bootstrap.min.css') }}">
-    <link rel="stylesheet" href="{{ asset('easyadmin/assets/css/main.css') }}">
+    <link rel="icon" type="image/jpeg" href="{{ asset('images/newlogo.jpeg') }}">
+    <link rel="stylesheet" href="{{ asset('vendors/bootstrap/css/bootstrap.min.css') }}">
+    <link rel="stylesheet" href="{{ asset('assets/css/main.css') }}">
     <link rel="stylesheet" href="{{ asset('css/storefront.css') }}">
     <link rel="stylesheet" href="{{ asset('css/admin.css') }}?v={{ filemtime(public_path('css/admin.css')) }}-{{ filesize(public_path('css/admin.css')) }}">
 </head>
 <body class="admin-login-page">
     <div class="admin-login-watermark" aria-hidden="true">
         @for ($mark = 0; $mark < 8; $mark++)
-            <img class="admin-login-watermark-mark" src="{{ asset('images/tsiahjiuzhi-logo.svg') }}" alt="">
+            <img class="admin-login-watermark-mark" src="{{ asset('images/newlogo.jpeg') }}" alt="">
         @endfor
     </div>
     <main class="admin-login-card">
-        <a class="brand admin-login-brand" href="{{ route('home') }}"><img class="brand-mark" src="{{ asset('images/tsiahjiuzhi-logo.svg') }}" alt=""><span>{{ config('app.name') }}</span></a>
+        <a class="brand admin-login-brand" href="{{ route('home') }}"><img class="brand-mark" src="{{ asset('images/newlogo.jpeg') }}" alt=""><span>{{ config('app.name') }}</span></a>
         <h1>Welcome back</h1>
         <p>Sign in to manage your festive cookie shop.</p>
         @if ($errors->any())<div class="alert alert-danger">{{ $errors->first() }}</div>@endif
