@@ -6,10 +6,12 @@ const config = window.adminBroadcastConfig;
 const beamsConfig = config?.beams;
 const pushToggle = document.getElementById('admin-push-toggle');
 const pushStatus = document.getElementById('admin-push-status');
+const markNotificationsRead = document.getElementById('admin-mark-notifications-read');
 let beamsClient;
 
 loadOrderNotifications();
 initializeBrowserPush();
+initializeNotificationReadControls();
 
 if (config?.enabled) {
     window.Pusher = Pusher;
@@ -273,6 +275,85 @@ async function loadOrderNotifications() {
     }
 }
 
+function initializeNotificationReadControls() {
+    markNotificationsRead?.addEventListener('click', async () => {
+        markNotificationsRead.disabled = true;
+        try {
+            const response = await fetch(config.markNotificationsReadEndpoint, {
+                method: 'PATCH',
+                headers: {
+                    Accept: 'application/json',
+                    'X-CSRF-TOKEN': config.csrfToken,
+                },
+                credentials: 'same-origin',
+            });
+            if (!response.ok) {
+                throw new Error(`Mark-all-read request failed with status ${response.status}.`);
+            }
+
+            document.querySelectorAll('#admin-notification-list [data-read]').forEach((item) => {
+                item.dataset.read = 'true';
+                item.classList.remove('is-unread');
+                item.classList.add('is-read');
+            });
+            updateUnreadCount();
+        } catch (error) {
+            console.error('Unable to mark notifications as read.', error);
+        } finally {
+            markNotificationsRead.disabled = document.querySelectorAll(
+                '#admin-notification-list [data-read="false"]',
+            ).length === 0;
+        }
+    });
+}
+
+async function markNotificationRead(orderNumber) {
+    const link = document.querySelector(`#admin-notification-list [data-order-number="${CSS.escape(orderNumber)}"]`);
+    if (!link || link.dataset.read === 'true') {
+        return;
+    }
+
+    try {
+        const response = await fetch(`${config.markNotificationReadEndpoint}/${encodeURIComponent(orderNumber)}/read`, {
+            method: 'PATCH',
+            headers: {
+                Accept: 'application/json',
+                'X-CSRF-TOKEN': config.csrfToken,
+            },
+            credentials: 'same-origin',
+        });
+        if (!response.ok) {
+            throw new Error(`Mark-read request failed with status ${response.status}.`);
+        }
+
+        link.dataset.read = 'true';
+        link.classList.remove('is-unread');
+        link.classList.add('is-read');
+        updateUnreadCount();
+    } catch (error) {
+        console.error('Unable to mark notification as read.', error);
+    }
+}
+
+function updateUnreadCount() {
+    const list = document.getElementById('admin-notification-list');
+    const count = document.getElementById('admin-notification-count');
+    if (!list || !count) {
+        return;
+    }
+
+    const unreadCount = list.querySelectorAll('[data-read="false"]').length;
+    count.textContent = String(unreadCount);
+    count.classList.toggle('d-none', unreadCount === 0);
+    if (markNotificationsRead) {
+        markNotificationsRead.disabled = unreadCount === 0;
+    }
+    document.getElementById('admin-notification-button')?.setAttribute(
+        'aria-label',
+        `${unreadCount} unread order notification${unreadCount === 1 ? '' : 's'}`,
+    );
+}
+
 function addOrderNotification(order, announce = false) {
     const list = document.getElementById('admin-notification-list');
     const emptyState = document.getElementById('admin-notification-empty');
@@ -292,6 +373,18 @@ function addOrderNotification(order, announce = false) {
     link.className = 'dropdown-item admin-notification-item d-flex';
     link.href = order.url;
     link.dataset.orderNumber = order.order_number;
+    link.dataset.read = order.is_read ? 'true' : 'false';
+    link.classList.toggle('is-read', order.is_read);
+    link.classList.toggle('is-unread', ! order.is_read);
+    link.addEventListener('click', async (event) => {
+        if (order.is_read) {
+            return;
+        }
+
+        event.preventDefault();
+        await markNotificationRead(order.order_number);
+        window.location.assign(link.href);
+    });
 
     const icon = document.createElement('i');
     icon.className = 'bi bi-check-circle-fill';
@@ -317,13 +410,7 @@ function addOrderNotification(order, announce = false) {
         list.lastElementChild.remove();
     }
 
-    const badgeCount = list.children.length;
-    count.textContent = String(badgeCount);
-    count.classList.remove('d-none');
-    document.getElementById('admin-notification-button')?.setAttribute(
-        'aria-label',
-        `${badgeCount} order notification${badgeCount === 1 ? '' : 's'}`,
-    );
+    updateUnreadCount();
 
     if (!announce || !toastContainer) {
         return;

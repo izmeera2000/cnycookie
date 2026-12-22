@@ -46,6 +46,8 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::get('/orders', [AdminController::class, 'orders'])->name('orders');
         Route::get('/orders/{order:order_number}', [AdminController::class, 'showOrder'])->name('orders.show');
         Route::get('/notifications', [AdminController::class, 'notifications'])->name('notifications.index');
+        Route::patch('/notifications/read', [AdminController::class, 'markAllNotificationsRead'])->name('notifications.read-all');
+        Route::patch('/notifications/{order}/read', [AdminController::class, 'markNotificationRead'])->name('notifications.read');
         Route::get('/notifications/test', [AdminController::class, 'notificationTest'])->name('notifications.test');
         Route::post('/notifications/test/channel', [AdminController::class, 'testPusherChannel'])->name('notifications.test.channel');
         Route::post('/notifications/test/beams', [AdminController::class, 'testPusherBeams'])->name('notifications.test.beams');

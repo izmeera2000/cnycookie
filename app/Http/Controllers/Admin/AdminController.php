@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Events\NotificationTest;
+use App\Events\OrderConfirmed;
 use App\Events\OrderReceived;
 use App\Mail\CollectionReady;
 use App\Models\Order;
@@ -232,6 +233,7 @@ class AdminController extends Controller
     public function storeManualOrder(
         Request $request,
         StorefrontPricing $pricing,
+        PusherBeams $beams,
     ): RedirectResponse {
         $data = $request->validate([
             'customer_name' => ['required', 'string', 'max:120'],
@@ -322,6 +324,7 @@ class AdminController extends Controller
         } catch (Throwable $exception) {
             report($exception);
         }
+        $beams->notifyAdminsAboutOrderReceived($order);
 
         return to_route('admin.orders.create')
             ->with('created_order_number', $order->order_number)
@@ -344,9 +347,26 @@ class AdminController extends Controller
                 'created_at' => $order->created_at?->toIso8601String(),
                 'url' => route('admin.orders'),
                 'notification_type' => $order->paid_at ? 'payment_confirmed' : 'order_received',
+                'is_read' => $order->notification_read_at !== null,
             ]);
 
         return response()->json(['notifications' => $notifications]);
+    }
+
+    public function markNotificationRead(Order $order): JsonResponse
+    {
+        if (! $order->notification_read_at) {
+            $order->update(['notification_read_at' => now()]);
+        }
+
+        return response()->json(['success' => true, 'is_read' => true]);
+    }
+
+    public function markAllNotificationsRead(): JsonResponse
+    {
+        Order::query()->whereNull('notification_read_at')->update(['notification_read_at' => now()]);
+
+        return response()->json(['success' => true, 'is_read' => true]);
     }
 
     public function notificationTest(): View
@@ -418,7 +438,7 @@ class AdminController extends Controller
         }
     }
 
-    public function updateOrder(Request $request, Order $order, ChipPaymentGateway $chip): RedirectResponse
+    public function updateOrder(Request $request, Order $order, ChipPaymentGateway $chip, PusherBeams $beams): RedirectResponse
     {
         $allowedStatuses = $this->allowedOrderStatuses($order);
         $data = $request->validate(['status' => ['required', Rule::in($allowedStatuses)]]);
@@ -437,6 +457,7 @@ class AdminController extends Controller
             }
         }
 
+        $wasPaid = $order->paid_at !== null;
         DB::transaction(function () use ($order, $data): void {
             $lockedOrder = Order::query()->lockForUpdate()->findOrFail($order->id);
             if ($lockedOrder->paid_at && $data['status'] === 'cancelled') {
@@ -470,6 +491,15 @@ class AdminController extends Controller
 
             $lockedOrder->update(['status' => $data['status']]);
         });
+
+        if ($data['status'] === 'paid' && ! $wasPaid) {
+            $beams->notifyAdminsAboutPaymentConfirmed($order->fresh());
+            try {
+                event(new OrderConfirmed($order->fresh()));
+            } catch (Throwable $exception) {
+                report($exception);
+            }
+        }
 
         if ($sendCollectionReadyEmail) {
             try {

@@ -35,7 +35,10 @@ class OrderConfirmed implements ShouldBroadcastNow
             'customer_name' => $this->order->customer_name,
             'total' => (string) $this->order->total,
             'paid_at' => $this->order->paid_at?->toIso8601String(),
+            'created_at' => $this->order->created_at?->toIso8601String(),
             'url' => route('admin.orders'),
+            'notification_type' => 'payment_confirmed',
+            'is_read' => false,
         ];
     }
 }

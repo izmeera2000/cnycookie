@@ -37,6 +37,7 @@ class OrderReceived implements ShouldBroadcastNow
             'created_at' => $this->order->created_at?->toIso8601String(),
             'url' => route('admin.orders'),
             'notification_type' => 'order_received',
+            'is_read' => false,
         ];
     }
 }

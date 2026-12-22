@@ -34,6 +34,7 @@ class Order extends Model
         'payment_proof_path',
         'inventory_reserved_at',
         'paid_at',
+        'notification_read_at',
     ];
 
     protected function casts(): array
@@ -49,6 +50,7 @@ class Order extends Model
             'commission_total' => 'decimal:2',
             'inventory_reserved_at' => 'datetime',
             'paid_at' => 'datetime',
+            'notification_read_at' => 'datetime',
         ];
     }
 

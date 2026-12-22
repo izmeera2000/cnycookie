@@ -288,7 +288,7 @@ class CheckoutController extends Controller
 
     private function markPaid(Order $order): bool
     {
-        return DB::transaction(function () use ($order): bool {
+        $markedPaid = DB::transaction(function () use ($order): bool {
             $lockedOrder = Order::query()->lockForUpdate()->findOrFail($order->id);
             if ($lockedOrder->paid_at) {
                 return false;
@@ -298,6 +298,12 @@ class CheckoutController extends Controller
 
             return true;
         });
+
+        if ($markedPaid) {
+            app(PusherBeams::class)->notifyAdminsAboutPaymentConfirmed($order->fresh());
+        }
+
+        return $markedPaid;
     }
 
     private function emailAdminsAboutPaidOrder(Order $order): void

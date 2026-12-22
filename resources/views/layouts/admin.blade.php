@@ -29,6 +29,7 @@
                 </button>
                 <div class="dropdown-menu dropdown-menu-end admin-notification-menu" aria-labelledby="admin-notification-button">
                     <h2 class="dropdown-header">Notifications</h2>
+                    <button class="dropdown-item px-0 admin-mark-notifications-read" id="admin-mark-notifications-read" type="button" disabled>Mark all as read</button>
                     @if (filled(config('services.pusher_beams.instance_id')) && filled(config('services.pusher_beams.secret_key')))
                         <div class="px-3 pb-2">
                             <button class="dropdown-item px-0" id="admin-push-toggle" type="button">Enable browser notifications</button>
@@ -124,6 +125,8 @@
             'authEndpoint' => '/broadcasting/auth',
             'csrfToken' => csrf_token(),
             'notificationsEndpoint' => '/admin/notifications',
+            'markNotificationsReadEndpoint' => '/admin/notifications/read',
+            'markNotificationReadEndpoint' => '/admin/notifications',
             'beams' => [
                 'enabled' => filled(config('services.pusher_beams.instance_id'))
                     && filled(config('services.pusher_beams.secret_key')),

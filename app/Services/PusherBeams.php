@@ -49,6 +49,20 @@ class PusherBeams
             return;
         }
 
+        $this->notifyAdmins($order, 'order_received');
+    }
+
+    public function notifyAdminsAboutPaymentConfirmed(Order $order): void
+    {
+        if (! $this->isConfigured()) {
+            return;
+        }
+
+        $this->notifyAdmins($order, 'payment_confirmed');
+    }
+
+    private function notifyAdmins(Order $order, string $notificationType): void
+    {
         $userIds = $order->seller_id
             ? User::query()->whereKey($order->seller_id)->pluck('id')->map(fn ($id): string => (string) $id)->all()
             : User::role('admin')->pluck('id')->map(fn ($id): string => (string) $id)->all();
@@ -64,8 +78,10 @@ class PusherBeams
             $this->publishToUsers($userIds, [
                 'web' => [
                     'notification' => [
-                        'title' => config('app.name'),
-                        'body' => "Order received: {$order->order_number} · RM ".number_format((float) $order->total, 2),
+                        'title' => $notificationType === 'payment_confirmed' ? 'Payment confirmed' : config('app.name'),
+                        'body' => $notificationType === 'payment_confirmed'
+                            ? "Payment confirmed: {$order->order_number} · RM ".number_format((float) $order->total, 2)
+                            : "Order received: {$order->order_number} · RM ".number_format((float) $order->total, 2),
                         'icon' => asset('images/newlogo.jpeg'),
                         'deep_link' => route('admin.orders'),
                         'hide_notification_if_site_has_focus' => true,
@@ -75,8 +91,10 @@ class PusherBeams
                         'customer_name' => $order->customer_name,
                         'total' => (string) $order->total,
                         'created_at' => $order->created_at?->toIso8601String(),
+                        'paid_at' => $order->paid_at?->toIso8601String(),
                         'url' => route('admin.orders'),
-                        'notification_type' => 'order_received',
+                        'notification_type' => $notificationType,
+                        'is_read' => false,
                     ],
                 ],
             ]);
