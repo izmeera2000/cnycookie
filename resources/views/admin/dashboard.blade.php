@@ -5,7 +5,6 @@
 @section('content')
     <div class="page-header">
         <div><h1 class="page-title">Good day, {{ Str::before(auth()->user()->name, ' ') }} <span class="dashboard-wave">✿</span></h1><p class="page-subtitle">A little look at how your cookie house is doing.</p></div>
-        <button class="button button-red admin-header-button" type="button" data-bs-toggle="modal" data-bs-target="#addProductModal"><i class="bi bi-plus-lg"></i> Add a cookie</button>
     </div>
     <div class="dashboard-grid dashboard-grid-4 admin-stats">
         <article class="card widget-stat"><div class="widget-stat-header"><div><div class="widget-stat-value">RM {{ number_format($sales, 2) }}</div><div class="widget-stat-label">Paid sales</div></div><div class="widget-stat-icon primary"><i class="bi bi-currency-exchange"></i></div></div><div class="widget-stat-footer"><span>All-time confirmed payments</span></div></article>
@@ -28,13 +27,12 @@
         <div class="admin-panel-heading"><div><h2>Recent orders</h2><p>The latest from your cookie house</p></div><a href="{{ route('admin.orders') }}">View all orders →</a></div>
         <div class="table-responsive"><table class="table admin-table align-middle"><thead><tr><th>Order</th><th>Customer</th><th>Date</th><th>Total</th><th>Status</th><th></th></tr></thead><tbody>
             @forelse ($orders as $order)
-                <tr><td class="order-number">{{ $order->order_number }}</td><td>{{ $order->customer_name }}</td><td>{{ $order->created_at->format('d M Y') }}</td><td>RM {{ number_format($order->total, 2) }}</td><td><span class="status-pill status-{{ $order->status }}">{{ ucfirst($order->status) }}</span></td><td><a class="admin-row-link" href="{{ route('admin.orders') }}">View</a></td></tr>
+                <tr><td class="order-number">{{ $order->order_number }}</td><td>{{ $order->customer_name }}</td><td>{{ $order->created_at->format('d M Y') }}</td><td>RM {{ number_format($order->total, 2) }}</td><td><span class="status-pill status-{{ $order->status }}">{{ ucfirst($order->status) }}</span></td><td><a class="admin-row-link" href="{{ route('admin.orders.show', $order) }}">View</a></td></tr>
             @empty
                 <tr><td colspan="6" class="admin-empty">Your first festive order will appear here.</td></tr>
             @endforelse
         </tbody></table></div>
     </section>
-    @include('admin.partials.product-modals')
 @endsection
 
 @push('scripts')

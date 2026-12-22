@@ -18,6 +18,8 @@ document.addEventListener('DOMContentLoaded', () => {
         editForm.elements.commission_rate.value = trigger.dataset.commissionRate;
         editForm.elements.stock.value = trigger.dataset.stock;
         editForm.elements.image_url.value = trigger.dataset.imageUrl;
+        editForm.elements.image.value = '';
+        updateImagePreview(editForm, trigger.dataset.imageUrl);
         editForm.elements.description.value = trigger.dataset.description;
         editForm.elements.is_featured.checked = trigger.dataset.featured === '1';
         editForm.elements.is_active.checked = trigger.dataset.active === '1';
@@ -73,6 +75,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
                 if (form.dataset.productForm === 'create') {
                     form.reset();
+                    resetImagePreview(form);
                 }
 
                 showToast(result.message);
@@ -85,12 +88,55 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     });
 
-    document.querySelectorAll('[data-confirm-hide]').forEach((form) => {
-        form.addEventListener('submit', (event) => {
-            if (!window.confirm('Hide this cookie from the storefront?')) {
-                event.preventDefault();
+    document.addEventListener('submit', async (event) => {
+        const form = event.target;
+        if (!form.matches('.visibility-toggle-form')) {
+            return;
+        }
+
+        event.preventDefault();
+
+        const submitButton = form.querySelector('button[type="submit"]');
+        submitButton.disabled = true;
+
+        try {
+            const response = await fetch(form.action, {
+                method: 'POST',
+                headers: {
+                    Accept: 'application/json',
+                    'X-Requested-With': 'XMLHttpRequest',
+                    'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content,
+                },
+                body: new FormData(form),
+            });
+            let result;
+
+            try {
+                result = await response.json();
+            } catch {
+                throw new Error('The server returned an unexpected response. Please refresh and try again.');
             }
-        });
+
+            if (!response.ok) {
+                throw new Error(result.message || 'The cookie visibility could not be changed. Please try again.');
+            }
+
+            updateProductRow(result);
+
+            const activeProductsCount = document.querySelector('[data-active-product-count]');
+            if (activeProductsCount) {
+                activeProductsCount.textContent = String(result.active_products_count);
+            }
+
+            showToast(result.message);
+        } catch (error) {
+            showToast(
+                error instanceof Error ? error.message : 'The cookie visibility could not be changed. Please try again.',
+                'danger',
+            );
+        } finally {
+            submitButton.disabled = false;
+        }
     });
 
     function updateProductRow(result) {
@@ -137,8 +183,58 @@ document.addEventListener('DOMContentLoaded', () => {
         errorBox.classList.add('d-none');
     }
 
-    function showToast(message) {
+    document.querySelectorAll('[data-product-image-input]').forEach((input) => {
+        input.addEventListener('change', () => {
+            const form = input.closest('form');
+            const file = input.files[0];
+
+            if (!file) {
+                resetImagePreview(form);
+                return;
+            }
+
+            const previewUrl = URL.createObjectURL(file);
+            const previousPreviewUrl = form.dataset.imagePreviewUrl;
+            if (previousPreviewUrl) {
+                URL.revokeObjectURL(previousPreviewUrl);
+            }
+            form.dataset.imagePreviewUrl = previewUrl;
+            updateImagePreview(form, previewUrl);
+        });
+    });
+
+    function updateImagePreview(form, imageUrl) {
+        const preview = form.querySelector('[data-product-image-preview]');
+        const placeholder = form.querySelector('[data-product-image-placeholder]');
+
+        if (!imageUrl) {
+            resetImagePreview(form);
+            return;
+        }
+
+        preview.src = imageUrl;
+        preview.hidden = false;
+        placeholder.hidden = true;
+    }
+
+    function resetImagePreview(form) {
+        const preview = form.querySelector('[data-product-image-preview]');
+        const placeholder = form.querySelector('[data-product-image-placeholder]');
+
+        preview.removeAttribute('src');
+        preview.hidden = true;
+        placeholder.hidden = false;
+
+        if (form.dataset.imagePreviewUrl) {
+            URL.revokeObjectURL(form.dataset.imagePreviewUrl);
+            delete form.dataset.imagePreviewUrl;
+        }
+    }
+
+    function showToast(message, variant = 'success') {
         toastElement.querySelector('.toast-body').textContent = message;
+        toastElement.classList.toggle('text-bg-success', variant === 'success');
+        toastElement.classList.toggle('text-bg-danger', variant === 'danger');
         bootstrap.Toast.getOrCreateInstance(toastElement).show();
     }
 });

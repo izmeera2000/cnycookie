@@ -52,7 +52,10 @@ class AdminManualOrderTest extends TestCase
             ->assertSee('value="paid"', false)
             ->assertSee('data-bs-target="#orderDetailsModal'.$order->id.'"', false)
             ->assertSee('id="orderDetailsModal'.$order->id.'"', false)
-            ->assertSee('id="updateOrderStatusForm'.$order->id.'"', false);
+            ->assertSee('class="status-pill status-pending status-modal-trigger"', false)
+            ->assertSee('class="order-detail-status-form"', false)
+            ->assertSee('id="order-status-'.$order->id.'"', false)
+            ->assertDontSee('id="updateOrderStatusForm'.$order->id.'"', false);
 
         $this->actingAs($admin)->patch(route('admin.orders.update', $order), ['status' => 'paid'])->assertRedirect();
         $this->assertSame('paid', $order->fresh()->status);
@@ -208,6 +211,23 @@ class AdminManualOrderTest extends TestCase
             ->assertSee('Add a face-to-face order')
             ->assertDontSee('CC27-PENDING')
             ->assertDontSee('CC27-PAID');
+    }
+
+    public function test_admin_can_open_a_dedicated_page_for_one_order(): void
+    {
+        $admin = $this->admin();
+        $this->product();
+        $selected = $this->order('CC27-SHOW', 'pending');
+        $other = $this->order('CC27-OTHER', 'pending');
+
+        $this->actingAs($admin)->get(route('admin.orders.show', $selected))
+            ->assertOk()
+            ->assertSee('Order CC27-SHOW')
+            ->assertSee('Jamie Tan')
+            ->assertSee('Pineapple Tarts')
+            ->assertSee('https://example.test/tarts.jpg')
+            ->assertSee('alt="Pineapple Tarts"', false)
+            ->assertDontSee('CC27-OTHER');
     }
 
     public function test_orders_list_shows_five_orders_per_page(): void

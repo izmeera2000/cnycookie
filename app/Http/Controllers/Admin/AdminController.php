@@ -16,6 +16,7 @@ use Illuminate\Http\Client\RequestException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Log;
@@ -99,6 +100,11 @@ class AdminController extends Controller
     public function storeProduct(Request $request): JsonResponse|RedirectResponse
     {
         $data = $this->validateProduct($request);
+        $image = $data['image'] ?? null;
+        unset($data['image']);
+        if ($image instanceof UploadedFile) {
+            $data['image_url'] = $this->storeProductImage($image);
+        }
         $data['slug'] = Str::slug($data['name']).'-'.Str::lower(Str::random(5));
         $product = Product::create($data);
 
@@ -116,7 +122,18 @@ class AdminController extends Controller
 
     public function updateProduct(Request $request, Product $product): JsonResponse|RedirectResponse
     {
-        $product->update($this->validateProduct($request));
+        $data = $this->validateProduct($request);
+        $image = $data['image'] ?? null;
+        unset($data['image']);
+        $previousImage = $product->image_url;
+        if ($image instanceof UploadedFile) {
+            $data['image_url'] = $this->storeProductImage($image);
+        }
+        $product->update($data);
+
+        if ($image instanceof UploadedFile && str_starts_with($previousImage, '/images/products/')) {
+            File::delete(public_path(ltrim($previousImage, '/')));
+        }
 
         if ($request->expectsJson()) {
             return response()->json([
@@ -130,11 +147,24 @@ class AdminController extends Controller
         return to_route('admin.products')->with('success', 'Cookie details updated.');
     }
 
-    public function deleteProduct(Product $product): RedirectResponse
+    public function toggleProductVisibility(Request $request, Product $product): JsonResponse|RedirectResponse
     {
-        $product->update(['is_active' => false]);
+        $product->update(['is_active' => ! $product->is_active]);
 
-        return to_route('admin.products')->with('success', 'Cookie hidden from the storefront.');
+        $message = $product->is_active
+            ? 'Cookie visible in the storefront.'
+            : 'Cookie hidden from the storefront.';
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'message' => $message,
+                'product_id' => $product->id,
+                'active_products_count' => Product::query()->where('is_active', true)->count(),
+                'product_html' => view('admin.partials.product-row', compact('product'))->render(),
+            ]);
+        }
+
+        return to_route('admin.products')->with('success', $message);
     }
 
     public function orders(Request $request): View
@@ -150,6 +180,38 @@ class AdminController extends Controller
                 ->latest()->paginate(5)->withQueryString(),
             'status' => $status,
             'paymentQrImage' => config('storefront.face_to_face_qr_image'),
+        ]);
+    }
+
+    public function showOrder(Order $order): View
+    {
+        $items = collect($order->items ?? []);
+        $productIds = $items->pluck('product_id')->filter()->unique();
+        $itemNames = $items->pluck('name')->filter()->unique();
+        $products = collect();
+        if ($productIds->isNotEmpty() || $itemNames->isNotEmpty()) {
+            $products = Product::query()
+                ->where(function ($query) use ($productIds, $itemNames): void {
+                    if ($productIds->isNotEmpty()) {
+                        $query->whereIn('id', $productIds);
+                    }
+                    if ($itemNames->isNotEmpty()) {
+                        $query->orWhereIn('name', $itemNames);
+                    }
+                })
+                ->get();
+        }
+
+        return view('admin.order-show', [
+            'order' => $order->load('seller'),
+            'statuses' => $this->allowedOrderStatuses($order),
+            'paymentQrImage' => config('storefront.face_to_face_qr_image'),
+            'productImagesById' => $products->mapWithKeys(fn (Product $product): array => [
+                (string) $product->id => $product->image_url,
+            ]),
+            'productImagesByName' => $products->mapWithKeys(fn (Product $product): array => [
+                $product->name => $product->image_url,
+            ]),
         ]);
     }
 
@@ -349,15 +411,7 @@ class AdminController extends Controller
 
     public function updateOrder(Request $request, Order $order, ChipPaymentGateway $chip): RedirectResponse
     {
-        $allowedStatuses = $order->paid_at
-            ? ($order->delivery_method === 'collection'
-                ? ['paid', 'preparing', 'ready_for_pickup']
-                : ['paid', 'preparing', 'shipped'])
-            : ($order->status === 'cancelled'
-                ? ['cancelled']
-                : (in_array($order->payment_provider, ['cash', 'qr'], true)
-                    ? ['pending', 'paid', 'cancelled']
-                    : ['pending', 'cancelled']));
+        $allowedStatuses = $this->allowedOrderStatuses($order);
         $data = $request->validate(['status' => ['required', Rule::in($allowedStatuses)]]);
         $sendCollectionReadyEmail = $order->delivery_method === 'collection'
             && $order->paid_at
@@ -427,6 +481,19 @@ class AdminController extends Controller
         }
 
         return back()->with('success', 'Order status updated.');
+    }
+
+    private function allowedOrderStatuses(Order $order): array
+    {
+        return $order->paid_at
+            ? ($order->delivery_method === 'collection'
+                ? ['paid', 'preparing', 'ready_for_pickup']
+                : ['paid', 'preparing', 'shipped'])
+            : ($order->status === 'cancelled'
+                ? ['cancelled']
+                : (in_array($order->payment_provider, ['cash', 'qr'], true)
+                    ? ['pending', 'paid', 'cancelled']
+                    : ['pending', 'cancelled']));
     }
 
     public function receiptPreview(): View
@@ -534,7 +601,8 @@ class AdminController extends Controller
             'description' => ['required', 'string', 'max:500'],
             'price' => ['required', 'numeric', 'min:0.01', 'max:9999'],
             'commission_rate' => ['required', 'numeric', 'min:0', 'max:100'],
-            'image_url' => ['required', 'url', 'max:2048'],
+            'image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
+            'image_url' => ['nullable', 'url', 'max:2048', 'required_without:image'],
             'stock' => ['required', 'integer', 'min:0', 'max:10000'],
             'is_featured' => ['nullable', 'boolean'],
             'is_active' => ['nullable', 'boolean'],
@@ -542,5 +610,18 @@ class AdminController extends Controller
             'is_featured' => $request->boolean('is_featured'),
             'is_active' => $request->boolean('is_active'),
         ];
+    }
+
+    private function storeProductImage(UploadedFile $image): string
+    {
+        $directory = public_path('images/products');
+        File::ensureDirectoryExists($directory);
+
+        $extension = strtolower($image->getClientOriginalExtension());
+        $extension = in_array($extension, ['jpg', 'jpeg', 'png', 'webp'], true) ? $extension : 'png';
+        $filename = 'cookie-'.Str::lower(Str::random(10)).'.'.$extension;
+        $image->move($directory, $filename);
+
+        return '/images/products/'.$filename;
     }
 }

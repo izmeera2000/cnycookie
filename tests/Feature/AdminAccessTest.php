@@ -65,9 +65,9 @@ class AdminAccessTest extends TestCase
             ->assertSee('id="admin-notification-button"', false)
             ->assertSee('Notifications')
             ->assertDontSee('Configure Pusher')
-            ->assertSee('data-bs-target="#addProductModal"', false)
-            ->assertSee('id="addProductModal"', false)
-            ->assertSee('admin-products.js?v=', false);
+            ->assertDontSee('data-bs-target="#addProductModal"', false)
+            ->assertDontSee('id="addProductModal"', false)
+            ->assertDontSee('admin-products.js?v=', false);
     }
 
     public function test_non_admin_users_cannot_access_the_dashboard(): void

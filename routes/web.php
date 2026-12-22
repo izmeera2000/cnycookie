@@ -41,9 +41,10 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::get('/products', [AdminController::class, 'products'])->name('products');
         Route::post('/products', [AdminController::class, 'storeProduct'])->name('products.store');
         Route::patch('/products/{product}', [AdminController::class, 'updateProduct'])->name('products.update');
-        Route::delete('/products/{product}', [AdminController::class, 'deleteProduct'])->name('products.destroy');
+        Route::patch('/products/{product}/visibility', [AdminController::class, 'toggleProductVisibility'])->name('products.toggle-visibility');
         Route::get('/orders/create', [AdminController::class, 'createOrder'])->name('orders.create');
         Route::get('/orders', [AdminController::class, 'orders'])->name('orders');
+        Route::get('/orders/{order:order_number}', [AdminController::class, 'showOrder'])->name('orders.show');
         Route::get('/notifications', [AdminController::class, 'notifications'])->name('notifications.index');
         Route::get('/notifications/test', [AdminController::class, 'notificationTest'])->name('notifications.test');
         Route::post('/notifications/test/channel', [AdminController::class, 'testPusherChannel'])->name('notifications.test.channel');

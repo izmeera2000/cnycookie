@@ -9,7 +9,21 @@
     <td data-label="Price">RM {{ number_format($product->price, 2) }}</td>
     <td data-label="Commission">{{ number_format($product->commission_rate, 2) }}%</td>
     <td data-label="Stock"><span class="{{ $product->stock <= 3 ? 'stock-critical' : '' }}">{{ $product->stock }}</span></td>
-    <td data-label="Visibility"><span class="status-pill {{ $product->is_active ? 'status-paid' : 'status-cancelled' }}">{{ $product->is_active ? 'Visible' : 'Hidden' }}</span></td>
+    <td data-label="Visibility">
+        <form action="{{ route('admin.products.toggle-visibility', $product) }}" method="post" class="visibility-toggle-form">
+            @csrf
+            @method('PATCH')
+            <button
+                class="visibility-toggle {{ $product->is_active ? 'visibility-toggle-on' : 'visibility-toggle-off' }}"
+                type="submit"
+                aria-label="{{ $product->is_active ? 'Hide '.$product->name.' from the storefront' : 'Show '.$product->name.' in the storefront' }}"
+                aria-pressed="{{ $product->is_active ? 'true' : 'false' }}"
+            >
+                <span class="visibility-toggle-track" aria-hidden="true"><span></span></span>
+                <span>{{ $product->is_active ? 'Visible' : 'Hidden' }}</span>
+            </button>
+        </form>
+    </td>
     <td data-label="Actions">
         <div class="product-actions">
             <button
@@ -29,13 +43,6 @@
                 data-featured="{{ $product->is_featured ? '1' : '0' }}"
                 data-active="{{ $product->is_active ? '1' : '0' }}"
             >Edit</button>
-            @if ($product->is_active)
-                <form action="{{ route('admin.products.destroy', $product) }}" method="post" class="hide-product-form" data-confirm-hide>
-                    @csrf
-                    @method('DELETE')
-                    <button class="remove-link" type="submit">Hide</button>
-                </form>
-            @endif
         </div>
     </td>
 </tr>

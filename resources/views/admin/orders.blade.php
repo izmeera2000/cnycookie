@@ -55,7 +55,11 @@
                             {{ ucfirst($order->payment_provider) }}
                         @endif
                     </td>
-                    <td><span class="status-pill status-{{ $order->status }}">{{ ucfirst(str_replace('_', ' ', $order->status)) }}</span></td>
+                    <td>
+                        <button class="status-pill status-{{ $order->status }} status-modal-trigger" type="button" aria-label="Update status for {{ $order->order_number }}" data-bs-toggle="modal" data-bs-target="#orderDetailsModal{{ $order->id }}">
+                            {{ ucfirst(str_replace('_', ' ', $order->status)) }}
+                        </button>
+                    </td>
                     <td>
                         <button class="order-more-button" type="button" title="See more details" aria-label="See more details for {{ $order->order_number }}" data-bs-toggle="modal" data-bs-target="#orderDetailsModal{{ $order->id }}">
                             <i class="bi bi-three-dots-vertical" aria-hidden="true"></i>
@@ -79,15 +83,18 @@
                         </div>
                         <div class="modal-body">
                             @php($statuses = $order->paid_at ? ($order->delivery_method === 'collection' ? ['paid', 'preparing', 'ready_for_pickup'] : ['paid', 'preparing', 'shipped']) : ($order->status === 'cancelled' ? ['cancelled'] : (in_array($order->payment_provider, ['cash', 'qr'], true) ? ['pending', 'paid', 'cancelled'] : ['pending', 'cancelled'])))
-                            <form id="updateOrderStatusForm{{ $order->id }}" action="{{ route('admin.orders.update', $order) }}" method="post">
+                            <form class="order-detail-status-form" action="{{ route('admin.orders.update', $order) }}" method="post">
                                 @csrf
                                 @method('PATCH')
                                 <label class="form-label" for="order-status-{{ $order->id }}">Update status</label>
-                                <select class="form-select" id="order-status-{{ $order->id }}" name="status">
-                                    @foreach ($statuses as $orderStatus)
-                                        <option value="{{ $orderStatus }}" @selected($order->status === $orderStatus)>{{ ucfirst(str_replace('_', ' ', $orderStatus)) }}</option>
-                                    @endforeach
-                                </select>
+                                <div class="order-detail-status-controls">
+                                    <select class="form-select" id="order-status-{{ $order->id }}" name="status">
+                                        @foreach ($statuses as $orderStatus)
+                                            <option value="{{ $orderStatus }}" @selected($order->status === $orderStatus)>{{ ucfirst(str_replace('_', ' ', $orderStatus)) }}</option>
+                                        @endforeach
+                                    </select>
+                                    <button class="button button-red" type="submit">Save</button>
+                                </div>
                             </form>
                             @if (! $order->paid_at && in_array($order->payment_provider, ['cash', 'qr'], true))
                                 <p class="small text-muted mt-2 mb-3">Confirm you received the cash or DuitNow transfer before marking this order paid.</p>
@@ -118,7 +125,9 @@
                             </div>
                         </div>
                         <div class="modal-footer">
-                            <button class="button button-red" type="submit" form="updateOrderStatusForm{{ $order->id }}">Save status</button>
+                            <a class="button button-red" href="{{ route('admin.orders.show', $order) }}">
+                                <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i> View full order
+                            </a>
                             <button class="btn btn-light" type="button" data-bs-dismiss="modal">Close</button>
                         </div>
                     </div>

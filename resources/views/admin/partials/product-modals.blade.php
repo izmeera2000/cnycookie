@@ -23,7 +23,21 @@
                         <label>Price (RM)<input class="form-control" name="price" type="number" step="0.01" min="0.01" max="9999" required></label>
                         <label>Commission (%)<input class="form-control" name="commission_rate" type="number" step="0.01" min="0" max="100" value="0" required></label>
                         <label>Stock (jars)<input class="form-control" name="stock" type="number" min="0" max="10000" required></label>
-                        <label class="product-modal-wide">Image URL<input class="form-control" name="image_url" type="url" required placeholder="https://..."></label>
+                        <div class="product-modal-wide product-image-field">
+                            <span class="product-image-label">Cookie picture</span>
+                            <div class="product-image-upload">
+                                <div class="product-image-preview">
+                                    <img data-product-image-preview alt="Cookie picture preview" hidden>
+                                    <span data-product-image-placeholder><i class="bi bi-image"></i></span>
+                                </div>
+                                <label class="product-image-dropzone" for="add-product-image">
+                                    <input id="add-product-image" class="product-image-input" name="image" type="file" accept="image/jpeg,image/png,image/webp" required data-product-image-input>
+                                    <span><i class="bi bi-cloud-arrow-up"></i> Choose a picture</span>
+                                    <small>JPG, PNG or WEBP, up to 5 MB</small>
+                                </label>
+                                <input name="image_url" type="hidden">
+                            </div>
+                        </div>
                         <label class="product-modal-wide">Short description<textarea class="form-control" name="description" rows="3" maxlength="500" required></textarea></label>
                         <label class="admin-check"><input type="checkbox" name="is_featured" value="1"> Show as a bestseller</label>
                         <label class="admin-check"><input type="checkbox" name="is_active" value="1" checked> Visible in storefront</label>
@@ -65,7 +79,21 @@
                         <label>Price (RM)<input class="form-control" name="price" type="number" min="0.01" max="9999" step="0.01" required></label>
                         <label>Commission (%)<input class="form-control" name="commission_rate" type="number" step="0.01" min="0" max="100" required></label>
                         <label>Stock (jars)<input class="form-control" name="stock" type="number" min="0" max="10000" required></label>
-                        <label class="product-modal-wide">Image URL<input class="form-control" name="image_url" type="url" required></label>
+                        <div class="product-modal-wide product-image-field">
+                            <span class="product-image-label">Cookie picture</span>
+                            <div class="product-image-upload">
+                                <div class="product-image-preview">
+                                    <img data-product-image-preview alt="Cookie picture preview" hidden>
+                                    <span data-product-image-placeholder><i class="bi bi-image"></i></span>
+                                </div>
+                                <label class="product-image-dropzone" for="edit-product-image">
+                                    <input id="edit-product-image" class="product-image-input" name="image" type="file" accept="image/jpeg,image/png,image/webp" data-product-image-input>
+                                    <span><i class="bi bi-cloud-arrow-up"></i> Choose a new picture</span>
+                                    <small>Leave empty to keep the current picture</small>
+                                </label>
+                                <input name="image_url" type="hidden">
+                            </div>
+                        </div>
                         <label class="product-modal-wide">Short description<textarea class="form-control" name="description" rows="3" maxlength="500" required></textarea></label>
                         <label class="admin-check"><input type="checkbox" name="is_featured" value="1"> Show as a bestseller</label>
                         <label class="admin-check"><input type="checkbox" name="is_active" value="1"> Visible in storefront</label>

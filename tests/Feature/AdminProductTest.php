@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\Product;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Spatie\Permission\Models\Role;
 use Tests\TestCase;
 
@@ -22,6 +23,8 @@ class AdminProductTest extends TestCase
             ->assertSee('data-edit-product', false)
             ->assertSee('class="table admin-table align-middle cookie-menu-table"', false)
             ->assertSee('data-label="Category"', false)
+            ->assertSee('class="visibility-toggle visibility-toggle-on"', false)
+            ->assertSee('aria-pressed="true"', false)
             ->assertSee('admin-products.js?v=', false)
             ->assertDontSee('<details class="product-edit">', false);
     }
@@ -57,6 +60,25 @@ class AdminProductTest extends TestCase
         ]);
     }
 
+    public function test_admin_can_upload_a_product_picture(): void
+    {
+        $image = UploadedFile::fake()->image('chocolate-chip.jpg');
+
+        $this->actingAs($this->admin())
+            ->post(route('admin.products.store'), [
+                ...$this->productData(),
+                'image_url' => null,
+                'image' => $image,
+            ], ['Accept' => 'application/json'])
+            ->assertOk();
+
+        $imageUrl = Product::query()->where('name', 'New Year Almond Bites')->value('image_url');
+        $this->assertStringStartsWith('/images/products/cookie-', $imageUrl);
+        $this->assertFileExists(public_path(ltrim($imageUrl, '/')));
+
+        unlink(public_path(ltrim($imageUrl, '/')));
+    }
+
     public function test_ajax_product_validation_returns_field_errors(): void
     {
         $this->actingAs($this->admin())
@@ -71,6 +93,42 @@ class AdminProductTest extends TestCase
             ->postJson(route('admin.products.store'), [...$this->productData(), 'commission_rate' => 100.01])
             ->assertUnprocessable()
             ->assertJsonValidationErrors('commission_rate');
+    }
+
+    public function test_admin_can_toggle_product_visibility(): void
+    {
+        $product = $this->product();
+
+        $this->actingAs($this->admin())
+            ->patch(route('admin.products.toggle-visibility', $product))
+            ->assertRedirect(route('admin.products'))
+            ->assertSessionHas('success', 'Cookie hidden from the storefront.');
+
+        $this->assertFalse($product->fresh()->is_active);
+
+        $this->actingAs($this->admin())
+            ->patch(route('admin.products.toggle-visibility', $product))
+            ->assertRedirect(route('admin.products'))
+            ->assertSessionHas('success', 'Cookie visible in the storefront.');
+
+        $this->assertTrue($product->fresh()->is_active);
+    }
+
+    public function test_admin_can_toggle_product_visibility_with_ajax(): void
+    {
+        $product = $this->product();
+
+        $this->actingAs($this->admin())
+            ->patchJson(route('admin.products.toggle-visibility', $product))
+            ->assertOk()
+            ->assertJson([
+                'message' => 'Cookie hidden from the storefront.',
+                'product_id' => $product->id,
+                'active_products_count' => 0,
+            ])
+            ->assertJsonStructure(['product_html']);
+
+        $this->assertFalse($product->fresh()->is_active);
     }
 
     private function admin(): User
