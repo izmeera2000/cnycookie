@@ -20,7 +20,10 @@ class AdminProductTest extends TestCase
         $this->actingAs($this->admin())->get('/admin/products')->assertOk()
             ->assertSee('id="addProductModal"', false)
             ->assertSee('id="editProductModal"', false)
+            ->assertSee('position-fixed bottom-0 end-0 p-3', false)
             ->assertSee('data-edit-product', false)
+            ->assertSee('name="commission_type"', false)
+            ->assertSee('Fixed amount (RM)', false)
             ->assertSee('class="table admin-table align-middle cookie-menu-table"', false)
             ->assertSee('data-label="Category"', false)
             ->assertSee('class="visibility-toggle visibility-toggle-on"', false)
@@ -95,6 +98,23 @@ class AdminProductTest extends TestCase
             ->assertJsonValidationErrors('commission_rate');
     }
 
+    public function test_admin_can_create_a_product_with_fixed_commission(): void
+    {
+        $this->actingAs($this->admin())
+            ->postJson(route('admin.products.store'), [
+                ...$this->productData(),
+                'commission_type' => 'fixed',
+                'commission_rate' => 2,
+            ])
+            ->assertOk();
+
+        $this->assertDatabaseHas('products', [
+            'name' => 'New Year Almond Bites',
+            'commission_type' => 'fixed',
+            'commission_rate' => '2.00',
+        ]);
+    }
+
     public function test_admin_can_toggle_product_visibility(): void
     {
         $product = $this->product();
@@ -148,6 +168,7 @@ class AdminProductTest extends TestCase
             'description' => 'Crisp almond cookies.',
             'price' => 28,
             'commission_rate' => 5,
+            'commission_type' => 'percentage',
             'image_url' => 'https://example.test/almonds.jpg',
             'stock' => 12,
             'is_featured' => false,
@@ -163,6 +184,7 @@ class AdminProductTest extends TestCase
             'description' => 'Crunchy almond cookies for the festive table.',
             'price' => 32,
             'commission_rate' => 7.5,
+            'commission_type' => 'percentage',
             'image_url' => 'https://example.test/new-year-almonds.jpg',
             'stock' => 18,
             'is_featured' => true,

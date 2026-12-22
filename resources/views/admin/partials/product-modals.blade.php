@@ -21,7 +21,13 @@
                             </select>
                         </label>
                         <label>Price (RM)<input class="form-control" name="price" type="number" step="0.01" min="0.01" max="9999" required></label>
-                        <label>Commission (%)<input class="form-control" name="commission_rate" type="number" step="0.01" min="0" max="100" value="0" required></label>
+                        <label>Commission type
+                            <select class="form-select" name="commission_type" data-commission-type required>
+                                <option value="percentage">Percentage (%)</option>
+                                <option value="fixed">Fixed amount (RM)</option>
+                            </select>
+                        </label>
+                        <label>Commission value<input class="form-control" name="commission_rate" type="number" step="0.01" min="0" max="100" value="0" required></label>
                         <label>Stock (jars)<input class="form-control" name="stock" type="number" min="0" max="10000" required></label>
                         <div class="product-modal-wide product-image-field">
                             <span class="product-image-label">Cookie picture</span>
@@ -77,7 +83,13 @@
                             </select>
                         </label>
                         <label>Price (RM)<input class="form-control" name="price" type="number" min="0.01" max="9999" step="0.01" required></label>
-                        <label>Commission (%)<input class="form-control" name="commission_rate" type="number" step="0.01" min="0" max="100" required></label>
+                        <label>Commission type
+                            <select class="form-select" name="commission_type" data-commission-type required>
+                                <option value="percentage">Percentage (%)</option>
+                                <option value="fixed">Fixed amount (RM)</option>
+                            </select>
+                        </label>
+                        <label>Commission value<input class="form-control" name="commission_rate" type="number" step="0.01" min="0" max="100" required></label>
                         <label>Stock (jars)<input class="form-control" name="stock" type="number" min="0" max="10000" required></label>
                         <div class="product-modal-wide product-image-field">
                             <span class="product-image-label">Cookie picture</span>
@@ -109,7 +121,7 @@
     </div>
 </div>
 
-<div class="toast-container position-fixed top-0 end-0 p-3">
+<div class="toast-container position-fixed bottom-0 end-0 p-3">
     <div id="product-toast" class="toast text-bg-success border-0" role="status" aria-live="polite" aria-atomic="true">
         <div class="d-flex">
             <div class="toast-body"></div>

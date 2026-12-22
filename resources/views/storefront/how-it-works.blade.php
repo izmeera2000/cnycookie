@@ -1,7 +1,7 @@
 @extends('layouts.storefront')
 
 @section('title', 'How It Works')
-@section('meta_description', 'Learn how to choose Tsiahjiuzhi festive cookies, get the RM 5 bundle saving, arrange delivery or collection, and pay by cash or DuitNow QR.')
+@section('meta_description', 'Learn how to choose Tsiahjiuzhi festive cookies, get the RM 5 bundle saving, arrange delivery or collection, and pay by cash, DuitNow online, or DuitNow on delivery.')
 
 @section('content')
     <section class="how-page-hero">
@@ -20,7 +20,7 @@
             <article class="how-step-card"><span>01</span><div><h3>Choose your favourites</h3><p>Shop the cookie catalogue or start with our ready-to-gift festive box.</p></div></article>
             <article class="how-step-card"><span>02</span><div><h3>Build your bundle</h3><p>Add items to your cart. Three or more items earn RM 5 off automatically.</p></div></article>
             <article class="how-step-card"><span>03</span><div><h3>Choose delivery or collection</h3><p>Enter your contact details and select home delivery or self-collection at checkout.</p></div></article>
-            <article class="how-step-card"><span>04</span><div><h3>Choose cash or DuitNow QR</h3><p>Pay cash on delivery or collection, or complete the order by scanning the merchant DuitNow QR.</p></div></article>
+            <article class="how-step-card"><span>04</span><div><h3>Choose your payment</h3><p>Pay cash, complete DuitNow online, or pay with DuitNow when you receive or collect your order.</p></div></article>
         </div>
     </section>
 

@@ -58,7 +58,7 @@
             </div>
         </div>
     </header>
-    <div class="toast-container position-fixed top-0 end-0 p-3" id="admin-order-toast-container" aria-live="polite" aria-atomic="true"></div>
+    <div class="toast-container position-fixed bottom-0 end-0 p-3" id="admin-order-toast-container" aria-live="polite" aria-atomic="true"></div>
 
     <aside class="sidebar">
         <div class="sidebar-header">

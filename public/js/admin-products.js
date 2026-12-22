@@ -5,6 +5,15 @@ document.addEventListener('DOMContentLoaded', () => {
     const editForm = document.querySelector('[data-product-form="update"]');
     const editModal = document.getElementById('editProductModal');
 
+    function updateCommissionLimit(select) {
+        select.form.elements.commission_rate.max = select.value === 'fixed' ? '999.99' : '100';
+    }
+
+    document.querySelectorAll('[data-commission-type]').forEach((select) => {
+        select.addEventListener('change', () => updateCommissionLimit(select));
+        updateCommissionLimit(select);
+    });
+
     editModal.addEventListener('show.bs.modal', (event) => {
         const trigger = event.relatedTarget;
         if (!trigger || !trigger.matches('[data-edit-product]')) {
@@ -15,6 +24,8 @@ document.addEventListener('DOMContentLoaded', () => {
         editForm.elements.name.value = trigger.dataset.name;
         editForm.elements.category.value = trigger.dataset.category;
         editForm.elements.price.value = trigger.dataset.price;
+        editForm.elements.commission_type.value = trigger.dataset.commissionType;
+        updateCommissionLimit(editForm.elements.commission_type);
         editForm.elements.commission_rate.value = trigger.dataset.commissionRate;
         editForm.elements.stock.value = trigger.dataset.stock;
         editForm.elements.image_url.value = trigger.dataset.imageUrl;
@@ -75,6 +86,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
                 if (form.dataset.productForm === 'create') {
                     form.reset();
+                    updateCommissionLimit(form.elements.commission_type);
                     resetImagePreview(form);
                 }
 
@@ -86,6 +98,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 submitButton.textContent = originalButtonText;
             }
         });
+
     });
 
     document.addEventListener('submit', async (event) => {

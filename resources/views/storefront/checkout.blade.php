@@ -62,8 +62,12 @@
                         <span><strong>Cash on Delivery / Collection</strong><small>Pay cash when you receive or collect your order.</small></span>
                     </label>
                     <label class="payment-option">
+                        <input type="radio" name="payment_method" value="chip" @checked(old('payment_method') === 'chip') @disabled(! $chipReady)>
+                        <span><strong>DuitNow Online</strong><small>{{ $chipReady ? 'Pay securely online with DuitNow.' : 'Online payment is currently unavailable.' }}</small></span>
+                    </label>
+                    <label class="payment-option">
                         <input type="radio" name="payment_method" value="qr" @checked(old('payment_method') === 'qr') @disabled(! filled($paymentQrImage))>
-                        <span><strong>DuitNow QR</strong><small>{{ filled($paymentQrImage) ? 'Scan the merchant QR shown after placing your order.' : 'QR payment is currently unavailable.' }}</small></span>
+                        <span><strong>DuitNow on Delivery</strong><small>{{ filled($paymentQrImage) ? 'Pay with DuitNow when you receive or collect your order.' : 'DuitNow on delivery is currently unavailable.' }}</small></span>
                     </label>
                 </div>
                 <button class="button button-red button-full" type="submit">Place order <span>→</span></button>

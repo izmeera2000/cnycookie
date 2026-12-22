@@ -34,8 +34,8 @@ class StorefrontPricing
     /**
      * Snapshot per-product commissions using the discounted item revenue.
      *
-     * @param  array<int, array{name: string, price: int|float, quantity: int, commission_rate: int|float}>  $items
-     * @return array<int, array{name: string, price: int|float, quantity: int, commission_rate: int|float, commission_amount: float}>
+     * @param  array<int, array{name: string, price: int|float, quantity: int, commission_rate: int|float, commission_type?: string}>  $items
+     * @return array<int, array{name: string, price: int|float, quantity: int, commission_rate: int|float, commission_type?: string, commission_amount: float}>
      */
     public function addCommissions(array $items, float $discount): array
     {
@@ -47,8 +47,10 @@ class StorefrontPricing
             $lineDiscount = min($discountRemaining, $lineCapacity);
             $discountRemaining -= $lineDiscount;
             $netRevenueCents = ($unitPrice * $item['quantity']) - $lineDiscount;
-            $commissionCents = (int) round($netRevenueCents * (float) $item['commission_rate'] / 100);
-            $item['commission_amount'] = $commissionCents / 100;
+            $commissionCents = ($item['commission_type'] ?? 'percentage') === 'fixed'
+                ? (int) round((float) $item['commission_rate'] * 100) * $item['quantity']
+                : (int) round($netRevenueCents * (float) $item['commission_rate'] / 100);
+            $item['commission_amount'] = (float) ($commissionCents / 100);
         }
         unset($item);
 

@@ -36,6 +36,7 @@ class ProductSeederTest extends TestCase
             'description' => 'Buttery, melt-in-your-mouth pastry wrapped around slow-cooked pineapple jam.',
             'price' => '35.00',
             'commission_rate' => '0.00',
+            'commission_type' => 'percentage',
             'stock' => 48,
             'is_featured' => true,
             'is_active' => true,

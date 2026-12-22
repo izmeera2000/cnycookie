@@ -7,7 +7,9 @@
     </td>
     <td data-label="Category">{{ $product->category }}</td>
     <td data-label="Price">RM {{ number_format($product->price, 2) }}</td>
-    <td data-label="Commission">{{ number_format($product->commission_rate, 2) }}%</td>
+    <td data-label="Commission">
+        {{ $product->commission_type === 'fixed' ? 'RM '.number_format($product->commission_rate, 2) : number_format($product->commission_rate, 2).'%' }}
+    </td>
     <td data-label="Stock"><span class="{{ $product->stock <= 3 ? 'stock-critical' : '' }}">{{ $product->stock }}</span></td>
     <td data-label="Visibility">
         <form action="{{ route('admin.products.toggle-visibility', $product) }}" method="post" class="visibility-toggle-form">
@@ -37,6 +39,7 @@
                 data-category="{{ $product->category }}"
                 data-price="{{ $product->price }}"
                 data-commission-rate="{{ $product->commission_rate }}"
+                data-commission-type="{{ $product->commission_type }}"
                 data-stock="{{ $product->stock }}"
                 data-image-url="{{ $product->image_url }}"
                 data-description="{{ $product->description }}"

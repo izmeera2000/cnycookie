@@ -4,8 +4,8 @@ namespace App\Services;
 
 use App\Models\Order;
 use App\Models\User;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
-use Pusher\PushNotifications\PushNotifications;
 use Throwable;
 
 class PusherBeams
@@ -25,7 +25,22 @@ class PusherBeams
      */
     public function generateToken(string $userId): array
     {
-        return $this->client()->generateToken($userId);
+        $this->checkUserId($userId);
+
+        $instanceId = trim((string) config('services.pusher_beams.instance_id'));
+        $secretKey = trim((string) config('services.pusher_beams.secret_key'));
+        $header = $this->base64UrlEncode(json_encode([
+            'typ' => 'JWT',
+            'alg' => 'HS256',
+        ], JSON_UNESCAPED_SLASHES));
+        $payload = $this->base64UrlEncode(json_encode([
+            'iss' => "https://{$instanceId}.pushnotifications.pusher.com",
+            'sub' => $userId,
+            'exp' => time() + 86400,
+        ], JSON_UNESCAPED_SLASHES));
+        $signature = $this->base64UrlEncode(hash_hmac('sha256', "{$header}.{$payload}", $secretKey, true));
+
+        return ['token' => "{$header}.{$payload}.{$signature}"];
     }
 
     public function notifyAdminsAboutOrderReceived(Order $order): void
@@ -46,7 +61,7 @@ class PusherBeams
         }
 
         try {
-            $this->client()->publishToUsers($userIds, [
+            $this->publishToUsers($userIds, [
                 'web' => [
                     'notification' => [
                         'title' => config('app.name'),
@@ -71,7 +86,7 @@ class PusherBeams
             throw new \RuntimeException('Pusher Beams is not configured.');
         }
 
-        $this->client()->publishToUsers([$userId], [
+        $this->publishToUsers([$userId], [
             'web' => [
                 'notification' => [
                     'title' => 'Pusher Beams test',
@@ -83,11 +98,51 @@ class PusherBeams
         ]);
     }
 
-    private function client(): PushNotifications
+    private function publishToUsers(array $userIds, array $payload): void
     {
-        return new PushNotifications([
-            'instanceId' => config('services.pusher_beams.instance_id'),
-            'secretKey' => config('services.pusher_beams.secret_key'),
-        ]);
+        $this->checkUserIds($userIds);
+
+        $instanceId = trim((string) config('services.pusher_beams.instance_id'));
+        $secretKey = trim((string) config('services.pusher_beams.secret_key'));
+
+        Http::acceptJson()
+            ->withHeaders([
+                'Authorization' => 'Bearer '.$secretKey,
+                'X-Pusher-Library' => 'pusher-push-notifications-php 2.0.0',
+            ])
+            ->post(
+                "https://{$instanceId}.pushnotifications.pusher.com/publish_api/v1/instances/{$instanceId}/publishes/users",
+                [...$payload, 'users' => $userIds],
+            )
+            ->throw();
+    }
+
+    private function checkUserIds(array $userIds): void
+    {
+        if ($userIds === []) {
+            throw new \RuntimeException('Publishes must target at least one user.');
+        }
+        if (count($userIds) > 1000) {
+            throw new \RuntimeException('Number of user ids exceeds maximum of 1000.');
+        }
+
+        foreach ($userIds as $userId) {
+            $this->checkUserId($userId);
+        }
+    }
+
+    private function checkUserId(string $userId): void
+    {
+        if ($userId === '') {
+            throw new \RuntimeException('User id cannot be empty.');
+        }
+        if (mb_strlen($userId) > 164) {
+            throw new \RuntimeException('User id is longer than 164 characters.');
+        }
+    }
+
+    private function base64UrlEncode(string $value): string
+    {
+        return rtrim(strtr(base64_encode($value), '+/', '-_'), '=');
     }
 }

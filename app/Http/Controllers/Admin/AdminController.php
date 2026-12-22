@@ -274,6 +274,7 @@ class AdminController extends Controller
             'price' => (float) $product->price,
             'quantity' => $quantities->get($product->id),
             'commission_rate' => (float) $product->commission_rate,
+            'commission_type' => $product->commission_type,
         ])->values()->all();
         $totals = $pricing->totals($items, $pricing->deliveryFee($data['delivery_method']));
         $items = $pricing->addCommissions($items, $totals['discount']);
@@ -600,13 +601,20 @@ class AdminController extends Controller
             'category' => ['required', 'in:Traditional,Crispy,Assorted'],
             'description' => ['required', 'string', 'max:500'],
             'price' => ['required', 'numeric', 'min:0.01', 'max:9999'],
-            'commission_rate' => ['required', 'numeric', 'min:0', 'max:100'],
+            'commission_type' => ['nullable', 'in:percentage,fixed'],
+            'commission_rate' => [
+                'required',
+                'numeric',
+                'min:0',
+                $request->input('commission_type', 'percentage') === 'fixed' ? 'max:999.99' : 'max:100',
+            ],
             'image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
             'image_url' => ['nullable', 'url', 'max:2048', 'required_without:image'],
             'stock' => ['required', 'integer', 'min:0', 'max:10000'],
             'is_featured' => ['nullable', 'boolean'],
             'is_active' => ['nullable', 'boolean'],
         ]) + [
+            'commission_type' => $request->input('commission_type', 'percentage'),
             'is_featured' => $request->boolean('is_featured'),
             'is_active' => $request->boolean('is_active'),
         ];

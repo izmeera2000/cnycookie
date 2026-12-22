@@ -65,6 +65,29 @@ class AdminManualOrderTest extends TestCase
             ->assertSee('RM 10.00');
     }
 
+    public function test_admin_manual_order_uses_fixed_commission_per_unit(): void
+    {
+        $admin = $this->admin();
+        $product = $this->product([
+            'commission_rate' => 2,
+            'commission_type' => 'fixed',
+        ]);
+
+        $this->actingAs($admin)->post(route('admin.orders.store'), [
+            'customer_name' => 'Jamie Tan',
+            'email' => 'jamie@example.test',
+            'phone' => '+60123456789',
+            'delivery_method' => 'collection',
+            'payment_method' => 'cash',
+            'items' => [$product->id => 3],
+        ])->assertRedirect(route('admin.orders.create'));
+
+        $order = Order::query()->sole();
+        $this->assertSame('6.00', $order->commission_total);
+        $this->assertSame('fixed', $order->items[0]['commission_type']);
+        $this->assertEquals(6.0, $order->items[0]['commission_amount']);
+    }
+
     public function test_admin_can_create_an_unpaid_duitnow_qr_order_and_confirm_transfer_later(): void
     {
         config(['storefront.face_to_face_qr_image' => 'images/merchant-payment-qr.png']);
@@ -304,9 +327,9 @@ class AdminManualOrderTest extends TestCase
         return $user;
     }
 
-    private function product(): Product
+    private function product(array $overrides = []): Product
     {
-        return Product::create([
+        return Product::create(array_merge([
             'name' => 'Pineapple Tarts',
             'slug' => 'pineapple-tarts',
             'category' => 'Traditional',
@@ -317,6 +340,6 @@ class AdminManualOrderTest extends TestCase
             'stock' => 10,
             'is_featured' => true,
             'is_active' => true,
-        ]);
+        ], $overrides));
     }
 }

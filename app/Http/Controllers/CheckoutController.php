@@ -54,6 +54,7 @@ class CheckoutController extends Controller
             ...compact('products', 'deliveryMethod', 'homeDeliveryFee', 'sellers'),
             ...$totals,
             'paymentQrImage' => config('storefront.face_to_face_qr_image'),
+            'chipReady' => config('storefront.chip.ready'),
         ]);
     }
 
@@ -107,6 +108,7 @@ class CheckoutController extends Controller
             'price' => (float) $product->price,
             'quantity' => (int) $cart[$product->id],
             'commission_rate' => (float) $product->commission_rate,
+            'commission_type' => $product->commission_type,
         ])->all();
         $totals = $pricing->totals($items, $pricing->deliveryFee($data['delivery_method']));
         $items = $pricing->addCommissions($items, $totals['discount']);

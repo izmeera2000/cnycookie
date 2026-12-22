@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\User;
 use App\Services\PusherBeams;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Http;
 use Spatie\Permission\Models\Role;
 use Tests\TestCase;
 
@@ -35,6 +36,25 @@ class BeamsAuthTest extends TestCase
             ->getJson(route('admin.beams.auth', ['user_id' => (string) $admin->id]))
             ->assertOk()
             ->assertJsonStructure(['token']);
+    }
+
+    public function test_beams_test_notification_uses_the_pusher_publish_api(): void
+    {
+        config([
+            'services.pusher_beams.instance_id' => 'test-instance',
+            'services.pusher_beams.secret_key' => 'beams-test-secret-key-at-least-32-chars',
+        ]);
+        Http::fake([
+            '*' => Http::response(['publish_id' => 'test-publish'], 200),
+        ]);
+
+        app(PusherBeams::class)->sendTestNotificationToUser('123');
+
+        Http::assertSent(fn ($request): bool => $request->url()
+            === 'https://test-instance.pushnotifications.pusher.com/publish_api/v1/instances/test-instance/publishes/users'
+            && $request->hasHeader('Authorization', 'Bearer beams-test-secret-key-at-least-32-chars')
+            && $request->hasHeader('X-Pusher-Library', 'pusher-push-notifications-php 2.0.0')
+            && $request->data()['users'] === ['123']);
     }
 
     public function test_admins_can_opt_in_to_browser_notifications_when_beams_is_configured(): void

@@ -16,6 +16,7 @@ class Product extends Model
         'description',
         'price',
         'commission_rate',
+        'commission_type',
         'image_url',
         'stock',
         'is_featured',

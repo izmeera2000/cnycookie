@@ -87,7 +87,9 @@ class StorefrontTest extends TestCase
         $this->get('/how-it-works')->assertOk()
             ->assertSee('How your order comes together')
             ->assertSee('RM 5 off automatically')
-            ->assertSee('Choose cash or DuitNow QR')
+            ->assertSee('Choose your payment')
+            ->assertSee('complete DuitNow online')
+            ->assertSee('DuitNow when you receive or collect')
             ->assertSee(route('bundles.index'));
     }
 
@@ -175,6 +177,8 @@ class StorefrontTest extends TestCase
             'category' => 'Traditional',
             'description' => 'Coconut biscuits.',
             'price' => 26,
+            'commission_rate' => 2,
+            'commission_type' => 'fixed',
             'image_url' => 'https://example.test/bangkit.jpg',
             'stock' => 10,
             'is_featured' => false,
@@ -200,6 +204,10 @@ class StorefrontTest extends TestCase
             'chip_purchase_id' => null,
             'status' => 'pending',
         ]);
+        $order = \App\Models\Order::query()->where('customer_name', 'Jamie Tan')->sole();
+        $this->assertSame('2.00', $order->commission_total);
+        $this->assertSame('fixed', $order->items[0]['commission_type']);
+        $this->assertEquals(2.0, $order->items[0]['commission_amount']);
     }
 
     public function test_checkout_requires_a_delivery_handler_before_payment(): void
@@ -305,6 +313,8 @@ class StorefrontTest extends TestCase
     public function test_checkout_shows_delivery_fee_and_free_collection_option(): void
     {
         config(['storefront.delivery_fee' => 12]);
+        config(['storefront.chip.ready' => true]);
+        config(['storefront.face_to_face_qr_image' => 'images/duitnow-test.png']);
         Role::findOrCreate('admin', 'web');
         $seller = User::factory()->create(['name' => 'Aisyah Seller']);
         $seller->assignRole('admin');
@@ -326,6 +336,10 @@ class StorefrontTest extends TestCase
             ->assertSee('Home delivery (RM 12.00)')
             ->assertSee('Self-collection (Free)')
             ->assertSeeInOrder(['Choose a delivery handler', 'Payment'])
+            ->assertSee('DuitNow Online')
+            ->assertSee('DuitNow on Delivery')
+            ->assertSee('name="payment_method" value="chip"', false)
+            ->assertSee('name="payment_method" value="qr"', false)
             ->assertSee('<select id="seller_id" name="seller_id" required>', false)
             ->assertSee('Aisyah Seller')
             ->assertSee('id="delivery-address-field"', false)
