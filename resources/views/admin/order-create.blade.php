@@ -8,7 +8,6 @@
             <h1 class="page-title">Add an order</h1>
             <p class="page-subtitle">Create a face-to-face order and record the customer's fulfilment and payment details.</p>
         </div>
-        <a class="button button-outline admin-header-button" href="{{ route('admin.orders') }}"><i class="bi bi-arrow-left"></i> All orders</a>
     </div>
 
     @if ($createdOrder)

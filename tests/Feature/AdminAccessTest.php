@@ -23,6 +23,7 @@ class AdminAccessTest extends TestCase
             ->assertSee('images/newlogo.jpeg')
             ->assertSee('class="admin-login-watermark"', false)
             ->assertSee('noindex,nofollow')
+            ->assertDontSee('aria-label="Breadcrumb"', false)
             ->assertDontSee('Store administration')
             ->assertDontSee('Admin email');
     }
@@ -73,6 +74,8 @@ class AdminAccessTest extends TestCase
             ->assertSee(route('admin.logout'))
             ->assertSee('id="admin-notification-button"', false)
             ->assertSee('Notifications')
+            ->assertSee('aria-label="Breadcrumb"', false)
+            ->assertSee('admin-breadcrumb-current', false)
             ->assertSee('dashboard-grid-4 admin-stats', false)
             ->assertDontSee('Cookies on the menu')
             ->assertDontSee('Configure Pusher')

@@ -270,7 +270,10 @@ class AdminManualOrderTest extends TestCase
 
         $this->get(route('admin.orders.create'))
             ->assertOk()
+            ->assertSee('aria-label="Breadcrumb"', false)
+            ->assertSee('Add an order', false)
             ->assertSee('Add a face-to-face order')
+            ->assertDontSee('class="button button-outline admin-header-button"', false)
             ->assertDontSee('CC27-PENDING')
             ->assertDontSee('CC27-PAID');
     }

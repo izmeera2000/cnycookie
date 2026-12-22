@@ -45,6 +45,13 @@ body { background: #f7f5f2; color: #382723; font-family: Inter, "Segoe UI", Aria
 .sidebar-footer a { display: flex; align-items: center; gap: 11px; color: #8d6960; font-size: 12px; }
 .sidebar-footer a:hover { color: #f28da0; }
 .main-content { width: 100%; max-width: 1500px; margin-inline: auto; }
+.admin-breadcrumb { margin: -7px 0 14px; }
+.admin-breadcrumb ol { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; margin: 0; padding: 0; list-style: none; }
+.admin-breadcrumb li { display: flex; align-items: center; gap: 7px; color: #8a756d; font-size: 11px; }
+.admin-breadcrumb li:not(:last-child)::after { content: '/'; color: #cdbbb2; }
+.admin-breadcrumb a { color: #6f5c55; text-decoration: none; }
+.admin-breadcrumb a:hover { color: #a93450; }
+.admin-breadcrumb-current { color: #493832; font-weight: 700; }
 .button { display: inline-flex; min-height: 40px; align-items: center; justify-content: center; gap: 7px; padding: 10px 16px; border: 0; border-radius: 999px; cursor: pointer; font-size: 13px; font-weight: 700; line-height: 1.2; text-decoration: none; }
 .button-red { color: #fff; background: #a93450; }
 .button-red:hover { color: #fff; background: #82243f; }

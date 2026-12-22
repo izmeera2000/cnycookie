@@ -105,6 +105,48 @@
     <div class="sidebar-overlay"></div>
     <main class="main">
         <div class="main-content">
+            @php
+                $adminBreadcrumbItems = [];
+                if (request()->routeIs('admin.dashboard')) {
+                    $adminBreadcrumbItems[] = ['label' => 'Dashboard', 'url' => null];
+                } else {
+                    $adminBreadcrumbItems[] = ['label' => 'Dashboard', 'url' => route('admin.dashboard')];
+                    if (request()->routeIs('admin.products')) {
+                        $adminBreadcrumbItems[] = ['label' => 'Cookie menu', 'url' => null];
+                    } elseif (request()->routeIs('admin.orders.create')) {
+                        $adminBreadcrumbItems[] = ['label' => 'Orders', 'url' => route('admin.orders')];
+                        $adminBreadcrumbItems[] = ['label' => 'Add an order', 'url' => null];
+                    } elseif (request()->routeIs('admin.orders.show')) {
+                        $adminBreadcrumbItems[] = ['label' => 'Orders', 'url' => route('admin.orders')];
+                        $adminBreadcrumbItems[] = ['label' => 'Order details', 'url' => null];
+                    } elseif (request()->routeIs('admin.orders')) {
+                        $adminBreadcrumbItems[] = ['label' => 'Orders', 'url' => null];
+                    } elseif (request()->routeIs('admin.qr-code')) {
+                        $adminBreadcrumbItems[] = ['label' => 'QR code', 'url' => null];
+                    } elseif (request()->routeIs('admin.notifications.test')) {
+                        $adminBreadcrumbItems[] = ['label' => 'Notification test', 'url' => null];
+                    } elseif (request()->routeIs('admin.receipts.preview')) {
+                        $adminBreadcrumbItems[] = ['label' => 'Receipt template', 'url' => null];
+                    } elseif (request()->routeIs('admin.waybills.preview')) {
+                        $adminBreadcrumbItems[] = ['label' => 'Waybill template', 'url' => null];
+                    } elseif (request()->routeIs('admin.email-templates.preview')) {
+                        $adminBreadcrumbItems[] = ['label' => 'Order email template', 'url' => null];
+                    }
+                }
+            @endphp
+            <nav class="admin-breadcrumb" aria-label="Breadcrumb">
+                <ol>
+                    @foreach ($adminBreadcrumbItems as $breadcrumb)
+                        <li>
+                            @if ($breadcrumb['url'])
+                                <a href="{{ $breadcrumb['url'] }}">{{ $breadcrumb['label'] }}</a>
+                            @else
+                                <span class="admin-breadcrumb-current" aria-current="page">{{ $breadcrumb['label'] }}</span>
+                            @endif
+                        </li>
+                    @endforeach
+                </ol>
+            </nav>
             @yield('content')
         </div>
     </main>
