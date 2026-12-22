@@ -62,6 +62,7 @@ function initializeBrowserPush() {
 
             if (userId === beamsConfig.userId) {
                 setPushEnabled(true);
+                console.info('[Pusher Beams] Browser registered for admin user.', userId);
             }
         }).catch((error) => {
             console.error('Unable to check browser notification status.', error);
@@ -113,6 +114,7 @@ function initializeBrowserPush() {
                 if (subscribedUserId !== beamsConfig.userId) {
                     throw new Error('Pusher Beams did not save the current admin user subscription.');
                 }
+                console.info('[Pusher Beams] Browser registered for admin user.', subscribedUserId);
                 status.textContent = 'This browser is subscribed to Pusher Beams.';
                 status.className = 'mt-3 mb-0 text-success';
             } catch (error) {
@@ -179,6 +181,11 @@ async function toggleBrowserPush() {
         await beamsClient.start();
         const tokenProvider = new PusherPushNotifications.TokenProvider({ url: beamsConfig.authEndpoint });
         await beamsClient.setUserId(beamsConfig.userId, tokenProvider);
+        const subscribedUserId = await beamsClient.getUserId();
+        if (subscribedUserId !== beamsConfig.userId) {
+            throw new Error('Pusher Beams did not save the current admin user subscription.');
+        }
+        console.info('[Pusher Beams] Browser registered for admin user.', subscribedUserId);
         setPushEnabled(true);
     } catch (error) {
         console.error('Unable to update browser notification settings.', error);
