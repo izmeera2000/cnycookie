@@ -105,8 +105,6 @@
     <div class="sidebar-overlay"></div>
     <main class="main">
         <div class="main-content">
-            @if (session('success'))<div class="alert alert-success">{{ session('success') }}</div>@endif
-            @if ($errors->any())<div class="alert alert-danger">@foreach ($errors->all() as $error)<div>{{ $error }}</div>@endforeach</div>@endif
             @yield('content')
         </div>
     </main>
@@ -139,6 +137,52 @@
             ],
         ];
     @endphp
+    @php
+        $adminSessionMessages = [];
+        if (session('success')) {
+            $adminSessionMessages[] = ['message' => session('success'), 'type' => 'success'];
+        }
+        if (session('error')) {
+            $adminSessionMessages[] = ['message' => session('error'), 'type' => 'error'];
+        }
+        foreach ($errors->all() as $error) {
+            $adminSessionMessages[] = ['message' => $error, 'type' => 'error'];
+        }
+    @endphp
+    <script>
+        window.adminSessionMessages = @json($adminSessionMessages);
+        window.showAdminToast = (message, type = 'success') => {
+            const container = document.getElementById('admin-order-toast-container');
+            if (!container) {
+                return;
+            }
+
+            const toast = document.createElement('div');
+            toast.className = `toast admin-order-toast ${type === 'error' ? 'admin-session-toast-error' : ''}`;
+            toast.setAttribute('role', type === 'error' ? 'alert' : 'status');
+            toast.setAttribute('aria-live', type === 'error' ? 'assertive' : 'polite');
+            toast.addEventListener('hidden.bs.toast', () => toast.remove(), { once: true });
+
+            const row = document.createElement('div');
+            row.className = 'd-flex';
+            const body = document.createElement('div');
+            body.className = 'toast-body';
+            body.textContent = message;
+            const close = document.createElement('button');
+            close.className = 'btn-close me-2 m-auto';
+            close.type = 'button';
+            close.setAttribute('data-bs-dismiss', 'toast');
+            close.setAttribute('aria-label', 'Dismiss');
+            row.append(body, close);
+            toast.append(row);
+            container.append(toast);
+            window.bootstrap.Toast.getOrCreateInstance(toast, { delay: 5000 }).show();
+        };
+
+        document.addEventListener('DOMContentLoaded', () => {
+            window.adminSessionMessages.forEach(({ message, type }) => window.showAdminToast(message, type));
+        });
+    </script>
     <script>
         window.adminBroadcastConfig = @json($adminBroadcastConfig);
     </script>

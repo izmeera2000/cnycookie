@@ -62,6 +62,20 @@ class AdminNotificationTest extends TestCase
             ->assertSee('id="admin-mark-notifications-read"', false);
     }
 
+    public function test_admin_session_success_uses_a_toast_not_an_alert(): void
+    {
+        $admin = User::factory()->create();
+        $admin->assignRole(Role::findOrCreate('admin', 'web'));
+
+        $this->actingAs($admin)
+            ->withSession(['success' => 'Order status updated.'])
+            ->get(route('admin.dashboard'))
+            ->assertOk()
+            ->assertSee('window.adminSessionMessages', false)
+            ->assertSee('Order status updated.', false)
+            ->assertDontSee('alert alert-success', false);
+    }
+
     public function test_channel_test_requires_configured_credentials(): void
     {
         config([

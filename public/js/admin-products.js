@@ -11,7 +11,15 @@ document.addEventListener('DOMContentLoaded', () => {
             return;
         }
 
-        form.elements.commission_rate.max = select.value === 'fixed' ? '999.99' : '100';
+        const isFixed = select.value === 'fixed';
+        const rateInput = form.elements.commission_rate;
+        const label = rateInput.closest('label')?.querySelector('[data-commission-label]');
+
+        rateInput.max = isFixed ? '999.99' : '100';
+        rateInput.setAttribute('aria-label', isFixed ? 'Commission value (RM)' : 'Commission value (%)');
+        if (label) {
+            label.textContent = isFixed ? 'Commission value (RM)' : 'Commission value (%)';
+        }
     }
 
     document.querySelectorAll('select[data-commission-type]').forEach((select) => {
@@ -181,25 +189,10 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     function showFormErrors(form, messages) {
-        const errorBox = form.querySelector('.product-form-errors');
-        const list = document.createElement('ul');
-        list.className = 'mb-0';
-
-        messages.forEach((message) => {
-            const item = document.createElement('li');
-            item.textContent = message;
-            list.append(item);
-        });
-
-        errorBox.replaceChildren(list);
-        errorBox.classList.remove('d-none');
+        window.showAdminToast?.(messages.join(' '), 'error');
     }
 
-    function clearFormErrors(form) {
-        const errorBox = form.querySelector('.product-form-errors');
-        errorBox.replaceChildren();
-        errorBox.classList.add('d-none');
-    }
+    function clearFormErrors() {}
 
     document.querySelectorAll('[data-product-image-input]').forEach((input) => {
         input.addEventListener('change', () => {

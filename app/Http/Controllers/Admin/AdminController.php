@@ -169,7 +169,7 @@ class AdminController extends Controller
         return to_route('admin.products')->with('success', $message);
     }
 
-    public function orders(Request $request): View
+    public function orders(Request $request): View|JsonResponse
     {
         $data = $request->validate([
             'status' => ['nullable', Rule::in(['pending', 'paid', 'preparing', 'ready_for_pickup', 'shipped', 'cancelled'])],
@@ -180,7 +180,7 @@ class AdminController extends Controller
         $customerName = trim((string) ($data['customer_name'] ?? ''));
         $date = $data['date'] ?? null;
 
-        return view('admin.orders', [
+        $viewData = [
             'orders' => Order::query()->with('seller')
                 ->when($status, fn ($query) => $query->where('status', $status))
                 ->when($customerName !== '', fn ($query) => $query->where('customer_name', 'like', '%'.$customerName.'%'))
@@ -191,7 +191,16 @@ class AdminController extends Controller
             'date' => $date,
             'activeFilterCount' => collect([$status, $customerName, $date])->filter(fn ($value) => $value !== null && $value !== '')->count(),
             'paymentQrImage' => config('storefront.face_to_face_qr_image'),
-        ]);
+        ];
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'html' => view('admin.partials.orders-page', $viewData)->render(),
+                'url' => $request->fullUrl(),
+            ]);
+        }
+
+        return view('admin.orders', $viewData);
     }
 
     public function showOrder(Order $order): View
@@ -447,7 +456,7 @@ class AdminController extends Controller
         }
     }
 
-    public function updateOrder(Request $request, Order $order, ChipPaymentGateway $chip, PusherBeams $beams): RedirectResponse
+    public function updateOrder(Request $request, Order $order, ChipPaymentGateway $chip, PusherBeams $beams): RedirectResponse|JsonResponse
     {
         $allowedStatuses = $this->allowedOrderStatuses($order);
         $data = $request->validate(['status' => ['required', Rule::in($allowedStatuses)]]);
@@ -520,12 +529,32 @@ class AdminController extends Controller
                     'error' => $exception->getMessage(),
                 ]);
 
+                if ($request->expectsJson()) {
+                    return response()->json([
+                        'message' => 'The order status was updated, but the pickup email could not be sent.',
+                    ], 422);
+                }
+
                 return back()->withErrors([
                     'email' => 'The order status was updated, but the pickup email could not be sent. Move the order to Preparing and then Ready for pickup to retry.',
                 ]);
             }
 
+            if ($request->expectsJson()) {
+                return response()->json([
+                    'message' => 'Order is ready for pickup, and an email was sent to the customer.',
+                    'status' => 'ready_for_pickup',
+                ]);
+            }
+
             return back()->with('success', 'Order is ready for pickup, and an email was sent to the customer.');
+        }
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'message' => 'Order status updated.',
+                'status' => $data['status'],
+            ]);
         }
 
         return back()->with('success', 'Order status updated.');

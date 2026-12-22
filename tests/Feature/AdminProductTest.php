@@ -25,6 +25,8 @@ class AdminProductTest extends TestCase
             ->assertSee('data-edit-product', false)
             ->assertSee('name="commission_type"', false)
             ->assertSee('Fixed amount (RM)', false)
+            ->assertSee('data-commission-label', false)
+            ->assertDontSee('alert alert-danger', false)
             ->assertSee('class="table admin-table align-middle cookie-menu-table"', false)
             ->assertSee('data-label="Category"', false)
             ->assertSee('class="visibility-toggle visibility-toggle-on"', false)
@@ -34,6 +36,10 @@ class AdminProductTest extends TestCase
 
         $this->assertStringContainsString(
             "document.querySelectorAll('select[data-commission-type]')",
+            file_get_contents(public_path('js/admin-products.js')),
+        );
+        $this->assertStringContainsString(
+            "Commission value (RM)",
             file_get_contents(public_path('js/admin-products.js')),
         );
     }

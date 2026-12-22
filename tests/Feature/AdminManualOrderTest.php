@@ -266,6 +266,29 @@ class AdminManualOrderTest extends TestCase
             ->assertDontSee('CC27-PAID');
     }
 
+    public function test_admin_order_filters_and_status_updates_use_json(): void
+    {
+        $admin = $this->admin();
+        $pending = $this->order('CC27-AJAX-PENDING', 'pending', 'cash');
+        $pending->update(['customer_name' => 'Mei Lin']);
+
+        $filterResponse = $this->actingAs($admin)
+            ->getJson(route('admin.orders', ['customer_name' => 'Mei']))
+            ->assertOk()
+            ->assertJsonStructure(['html', 'url']);
+        $this->assertStringContainsString('CC27-AJAX-PENDING', $filterResponse->json('html'));
+
+        $this->actingAs($admin)
+            ->patchJson(route('admin.orders.update', $pending), ['status' => 'paid'])
+            ->assertOk()
+            ->assertJson([
+                'message' => 'Order status updated.',
+                'status' => 'paid',
+            ]);
+
+        $this->assertSame('paid', $pending->fresh()->status);
+    }
+
     public function test_admin_can_open_a_dedicated_page_for_one_order(): void
     {
         $admin = $this->admin();

@@ -27,7 +27,7 @@
                                 <option value="fixed">Fixed amount (RM)</option>
                             </select>
                         </label>
-                        <label>Commission value<input class="form-control" name="commission_rate" type="number" step="0.01" min="0" max="100" value="0" required></label>
+                        <label><span data-commission-label>Commission value (%)</span><input class="form-control" name="commission_rate" type="number" step="0.01" min="0" max="100" value="0" required></label>
                         <label>Stock (jars)<input class="form-control" name="stock" type="number" min="0" max="10000" required></label>
                         <div class="product-modal-wide product-image-field">
                             <span class="product-image-label">Cookie picture</span>
@@ -48,7 +48,6 @@
                         <label class="admin-check"><input type="checkbox" name="is_featured" value="1"> Show as a bestseller</label>
                         <label class="admin-check"><input type="checkbox" name="is_active" value="1" checked> Visible in storefront</label>
                     </div>
-                    <div class="alert alert-danger product-form-errors d-none" role="alert"></div>
                 </div>
                 <div class="modal-footer">
                     <button class="btn btn-light" type="button" data-bs-dismiss="modal">Cancel</button>
@@ -89,7 +88,7 @@
                                 <option value="fixed">Fixed amount (RM)</option>
                             </select>
                         </label>
-                        <label>Commission value<input class="form-control" name="commission_rate" type="number" step="0.01" min="0" max="100" required></label>
+                        <label><span data-commission-label>Commission value (%)</span><input class="form-control" name="commission_rate" type="number" step="0.01" min="0" max="100" required></label>
                         <label>Stock (jars)<input class="form-control" name="stock" type="number" min="0" max="10000" required></label>
                         <div class="product-modal-wide product-image-field">
                             <span class="product-image-label">Cookie picture</span>
@@ -110,7 +109,6 @@
                         <label class="admin-check"><input type="checkbox" name="is_featured" value="1"> Show as a bestseller</label>
                         <label class="admin-check"><input type="checkbox" name="is_active" value="1"> Visible in storefront</label>
                     </div>
-                    <div class="alert alert-danger product-form-errors d-none" role="alert"></div>
                 </div>
                 <div class="modal-footer">
                     <button class="btn btn-light" type="button" data-bs-dismiss="modal">Cancel</button>
