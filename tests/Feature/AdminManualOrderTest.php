@@ -228,8 +228,10 @@ class AdminManualOrderTest extends TestCase
         $admin = $this->admin();
         $pending = $this->order('CC27-PENDING', 'pending');
         $paid = $this->order('CC27-PAID', 'paid');
+        $seller = $this->admin();
         $pending->update(['customer_name' => 'Mei Lin']);
         $paid->update(['customer_name' => 'Aisha Rahman']);
+        $pending->update(['seller_id' => $seller->id]);
         $pending->forceFill(['created_at' => '2026-12-20 10:00:00'])->save();
         $paid->forceFill(['created_at' => '2026-12-21 10:00:00'])->save();
 
@@ -238,6 +240,7 @@ class AdminManualOrderTest extends TestCase
             ->assertSee('data-bs-target="#orderFilterModal"', false)
             ->assertSee('name="customer_name"', false)
             ->assertSee('name="date"', false)
+            ->assertSee('name="seller_id"', false)
             ->assertSee('CC27-PENDING')
             ->assertDontSee('CC27-PAID');
 
@@ -248,6 +251,7 @@ class AdminManualOrderTest extends TestCase
 
         $this->get(route('admin.orders', ['status' => 'unknown']))->assertSessionHasErrors('status');
         $this->get(route('admin.orders', ['date' => 'not-a-date']))->assertSessionHasErrors('date');
+        $this->get(route('admin.orders', ['seller_id' => 999999]))->assertSessionHasErrors('seller_id');
 
         $this->get(route('admin.orders', ['customer_name' => 'Mei']))
             ->assertOk()
@@ -258,6 +262,11 @@ class AdminManualOrderTest extends TestCase
             ->assertOk()
             ->assertSee('CC27-PAID')
             ->assertDontSee('CC27-PENDING');
+
+        $this->get(route('admin.orders', ['seller_id' => $seller->id]))
+            ->assertOk()
+            ->assertSee('CC27-PENDING')
+            ->assertDontSee('CC27-PAID');
 
         $this->get(route('admin.orders.create'))
             ->assertOk()

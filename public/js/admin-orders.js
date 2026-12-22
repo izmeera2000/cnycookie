@@ -56,6 +56,7 @@ document.addEventListener('DOMContentLoaded', () => {
             }
 
             page.outerHTML = html;
+            cleanupModalState();
             if (result.url) {
                 window.history.pushState({}, '', result.url);
             }
@@ -86,4 +87,11 @@ function buildRequestUrl(form) {
     }
 
     return url;
+}
+
+function cleanupModalState() {
+    document.querySelectorAll('.modal-backdrop').forEach((backdrop) => backdrop.remove());
+    document.body.classList.remove('modal-open');
+    document.body.style.removeProperty('overflow');
+    document.body.style.removeProperty('padding-right');
 }

@@ -9,6 +9,7 @@ use App\Events\OrderReceived;
 use App\Mail\CollectionReady;
 use App\Models\Order;
 use App\Models\Product;
+use App\Models\User;
 use App\Services\ChipPaymentGateway;
 use App\Services\PusherBeams;
 use App\Services\StorefrontPricing;
@@ -42,7 +43,6 @@ class AdminController extends Controller
             'commissionEarnings' => $commissionEarnings,
             'orderCount' => Order::query()->count(),
             'pendingCount' => Order::query()->where('status', 'pending')->count(),
-            'productCount' => Product::query()->where('is_active', true)->count(),
             'lowStock' => Product::query()->where('is_active', true)->where('stock', '<=', 8)->orderBy('stock')->take(5)->get(),
             'orders' => $orders,
             'chartOrders' => Order::query()->whereNotNull('paid_at')->where('created_at', '>=', now()->subDays(6))
@@ -175,21 +175,31 @@ class AdminController extends Controller
             'status' => ['nullable', Rule::in(['pending', 'paid', 'preparing', 'ready_for_pickup', 'shipped', 'cancelled'])],
             'customer_name' => ['nullable', 'string', 'max:120'],
             'date' => ['nullable', 'date_format:Y-m-d'],
+            'seller_id' => ['nullable', 'integer', 'exists:users,id'],
         ]);
         $status = $data['status'] ?? null;
         $customerName = trim((string) ($data['customer_name'] ?? ''));
         $date = $data['date'] ?? null;
+        $sellerId = isset($data['seller_id']) ? (int) $data['seller_id'] : null;
+        $sellers = User::role('admin')->orderBy('name')->get(['id', 'name']);
+        $selectedSellerName = $sellerId
+            ? $sellers->firstWhere('id', $sellerId)?->name
+            : null;
 
         $viewData = [
             'orders' => Order::query()->with('seller')
                 ->when($status, fn ($query) => $query->where('status', $status))
                 ->when($customerName !== '', fn ($query) => $query->where('customer_name', 'like', '%'.$customerName.'%'))
                 ->when($date, fn ($query) => $query->whereDate('created_at', $date))
+                ->when($sellerId, fn ($query) => $query->where('seller_id', $sellerId))
                 ->latest()->paginate(5)->withQueryString(),
             'status' => $status,
             'customerName' => $customerName,
             'date' => $date,
-            'activeFilterCount' => collect([$status, $customerName, $date])->filter(fn ($value) => $value !== null && $value !== '')->count(),
+            'sellerId' => $sellerId,
+            'selectedSellerName' => $selectedSellerName,
+            'sellers' => $sellers,
+            'activeFilterCount' => collect([$status, $customerName, $date, $sellerId])->filter(fn ($value) => $value !== null && $value !== '')->count(),
             'paymentQrImage' => config('storefront.face_to_face_qr_image'),
         ];
 

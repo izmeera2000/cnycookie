@@ -73,6 +73,8 @@ class AdminAccessTest extends TestCase
             ->assertSee(route('admin.logout'))
             ->assertSee('id="admin-notification-button"', false)
             ->assertSee('Notifications')
+            ->assertSee('dashboard-grid-4 admin-stats', false)
+            ->assertDontSee('Cookies on the menu')
             ->assertDontSee('Configure Pusher')
             ->assertDontSee('data-bs-target="#addProductModal"', false)
             ->assertDontSee('id="addProductModal"', false)
