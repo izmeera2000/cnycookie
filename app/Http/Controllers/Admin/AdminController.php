@@ -173,14 +173,23 @@ class AdminController extends Controller
     {
         $data = $request->validate([
             'status' => ['nullable', Rule::in(['pending', 'paid', 'preparing', 'ready_for_pickup', 'shipped', 'cancelled'])],
+            'customer_name' => ['nullable', 'string', 'max:120'],
+            'date' => ['nullable', 'date_format:Y-m-d'],
         ]);
         $status = $data['status'] ?? null;
+        $customerName = trim((string) ($data['customer_name'] ?? ''));
+        $date = $data['date'] ?? null;
 
         return view('admin.orders', [
             'orders' => Order::query()->with('seller')
                 ->when($status, fn ($query) => $query->where('status', $status))
+                ->when($customerName !== '', fn ($query) => $query->where('customer_name', 'like', '%'.$customerName.'%'))
+                ->when($date, fn ($query) => $query->whereDate('created_at', $date))
                 ->latest()->paginate(5)->withQueryString(),
             'status' => $status,
+            'customerName' => $customerName,
+            'date' => $date,
+            'activeFilterCount' => collect([$status, $customerName, $date])->filter(fn ($value) => $value !== null && $value !== '')->count(),
             'paymentQrImage' => config('storefront.face_to_face_qr_image'),
         ]);
     }

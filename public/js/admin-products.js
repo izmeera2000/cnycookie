@@ -6,10 +6,15 @@ document.addEventListener('DOMContentLoaded', () => {
     const editModal = document.getElementById('editProductModal');
 
     function updateCommissionLimit(select) {
-        select.form.elements.commission_rate.max = select.value === 'fixed' ? '999.99' : '100';
+        const form = select.closest('form');
+        if (!form) {
+            return;
+        }
+
+        form.elements.commission_rate.max = select.value === 'fixed' ? '999.99' : '100';
     }
 
-    document.querySelectorAll('[data-commission-type]').forEach((select) => {
+    document.querySelectorAll('select[data-commission-type]').forEach((select) => {
         select.addEventListener('change', () => updateCommissionLimit(select));
         updateCommissionLimit(select);
     });

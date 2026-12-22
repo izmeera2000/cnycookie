@@ -57,7 +57,9 @@ class AdminNotificationTest extends TestCase
             ->assertSee('Pusher Channels')
             ->assertSee('Pusher Beams')
             ->assertSee('Send channel test')
-            ->assertSee('Send Beams test');
+            ->assertSee('Send Beams test')
+            ->assertSee('admin-notification-menu-header', false)
+            ->assertSee('id="admin-mark-notifications-read"', false);
     }
 
     public function test_channel_test_requires_configured_credentials(): void

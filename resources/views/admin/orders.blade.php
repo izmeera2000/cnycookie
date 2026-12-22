@@ -12,22 +12,21 @@
     </div>
 
     <section class="card admin-panel">
-        <div class="admin-panel-heading"><div><h2>{{ $status ? ucfirst(str_replace('_', ' ', $status)).' orders' : 'All orders' }}</h2><p>{{ $orders->total() }} orders · newest first</p></div></div>
-        <form class="row g-2 align-items-end mb-3" action="{{ route('admin.orders') }}" method="get">
-            <div class="col-sm-5 col-md-4">
-                <label class="form-label" for="order-status-filter">Filter by status</label>
-                <select class="form-select" id="order-status-filter" name="status">
-                    <option value="">All statuses</option>
-                    @foreach (['pending', 'paid', 'preparing', 'ready_for_pickup', 'shipped', 'cancelled'] as $filterStatus)
-                        <option value="{{ $filterStatus }}" @selected($status === $filterStatus)>{{ ucfirst(str_replace('_', ' ', $filterStatus)) }}</option>
-                    @endforeach
-                </select>
+        <div class="admin-panel-heading">
+            <div><h2>{{ $status ? ucfirst(str_replace('_', ' ', $status)).' orders' : 'All orders' }}</h2><p>{{ $orders->total() }} orders · newest first</p></div>
+            <button class="button button-outline" type="button" data-bs-toggle="modal" data-bs-target="#orderFilterModal">
+                <i class="bi bi-funnel" aria-hidden="true"></i> Filter orders
+                @if ($activeFilterCount > 0)<span class="filter-count">{{ $activeFilterCount }}</span>@endif
+            </button>
+        </div>
+        @if ($activeFilterCount > 0)
+            <div class="order-active-filters">
+                @if ($status)<span>Status: {{ ucfirst(str_replace('_', ' ', $status)) }}</span>@endif
+                @if ($customerName !== '')<span>Name: {{ $customerName }}</span>@endif
+                @if ($date)<span>Date: {{ \Illuminate\Support\Carbon::parse($date)->format('d M Y') }}</span>@endif
+                <a href="{{ route('admin.orders') }}">Clear all</a>
             </div>
-            <div class="col-auto"><button class="button button-outline" type="submit">Filter</button></div>
-            @if ($status)
-                <div class="col-auto"><a class="button button-outline" href="{{ route('admin.orders') }}">Clear filter</a></div>
-            @endif
-        </form>
+        @endif
         <div class="table-responsive"><table class="table admin-table orders-table align-middle"><thead><tr><th>Order</th><th>Customer</th><th>Buying from</th><th>Cookies</th><th>Placed</th><th>Total</th><th>Commission</th><th>Payment</th><th>Status</th><th>More</th></tr></thead><tbody>
             @forelse ($orders as $order)
                 <tr>
@@ -143,4 +142,37 @@
         @endforeach
         <div class="admin-pagination">{{ $orders->links('pagination::bootstrap-5') }}</div>
     </section>
+
+    <div class="modal fade" id="orderFilterModal" tabindex="-1" aria-labelledby="orderFilterModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content order-filter-modal">
+                <form action="{{ route('admin.orders') }}" method="get">
+                    <div class="modal-header">
+                        <div>
+                            <h2 class="modal-title fs-5" id="orderFilterModalLabel">Filter orders</h2>
+                            <p class="modal-subtitle mb-0">Search by customer name, placed date or status.</p>
+                        </div>
+                        <button class="btn-close" type="button" data-bs-dismiss="modal" aria-label="Close"></button>
+                    </div>
+                    <div class="modal-body">
+                        <label class="form-label" for="order-status-filter">Status</label>
+                        <select class="form-select" id="order-status-filter" name="status">
+                            <option value="">All statuses</option>
+                            @foreach (['pending', 'paid', 'preparing', 'ready_for_pickup', 'shipped', 'cancelled'] as $filterStatus)
+                                <option value="{{ $filterStatus }}" @selected($status === $filterStatus)>{{ ucfirst(str_replace('_', ' ', $filterStatus)) }}</option>
+                            @endforeach
+                        </select>
+                        <label class="form-label mt-3" for="order-customer-name-filter">Customer name</label>
+                        <input class="form-control" id="order-customer-name-filter" name="customer_name" type="search" maxlength="120" value="{{ $customerName }}" placeholder="Search by customer name">
+                        <label class="form-label mt-3" for="order-date-filter">Placed date</label>
+                        <input class="form-control" id="order-date-filter" name="date" type="date" value="{{ $date }}">
+                    </div>
+                    <div class="modal-footer">
+                        <a class="button button-outline" href="{{ route('admin.orders') }}">Clear all</a>
+                        <button class="button button-red" type="submit"><i class="bi bi-funnel" aria-hidden="true"></i> Apply filters</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
 @endsection

@@ -28,8 +28,10 @@
                     <span class="admin-notification-count d-none" id="admin-notification-count" aria-live="polite">0</span>
                 </button>
                 <div class="dropdown-menu dropdown-menu-end admin-notification-menu" aria-labelledby="admin-notification-button">
-                    <h2 class="dropdown-header">Notifications</h2>
-                    <button class="dropdown-item px-0 admin-mark-notifications-read" id="admin-mark-notifications-read" type="button" disabled>Mark all as read</button>
+                    <div class="admin-notification-menu-header">
+                        <h2 class="dropdown-header">Notifications</h2>
+                        <button class="admin-mark-notifications-read" id="admin-mark-notifications-read" type="button" disabled>Mark all as read</button>
+                    </div>
                     @if (filled(config('services.pusher_beams.instance_id')) && filled(config('services.pusher_beams.secret_key')))
                         <div class="px-3 pb-2">
                             <button class="dropdown-item px-0" id="admin-push-toggle" type="button">Enable browser notifications</button>

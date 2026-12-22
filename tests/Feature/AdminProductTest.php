@@ -17,7 +17,8 @@ class AdminProductTest extends TestCase
     {
         $this->product();
 
-        $this->actingAs($this->admin())->get('/admin/products')->assertOk()
+        $response = $this->actingAs($this->admin())->get('/admin/products');
+        $response->assertOk()
             ->assertSee('id="addProductModal"', false)
             ->assertSee('id="editProductModal"', false)
             ->assertSee('position-fixed bottom-0 end-0 p-3', false)
@@ -30,6 +31,11 @@ class AdminProductTest extends TestCase
             ->assertSee('aria-pressed="true"', false)
             ->assertSee('admin-products.js?v=', false)
             ->assertDontSee('<details class="product-edit">', false);
+
+        $this->assertStringContainsString(
+            "document.querySelectorAll('select[data-commission-type]')",
+            file_get_contents(public_path('js/admin-products.js')),
+        );
     }
 
     public function test_admin_can_create_a_product_with_ajax(): void
