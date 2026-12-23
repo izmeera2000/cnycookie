@@ -28,23 +28,20 @@ class ProductSeederTest extends TestCase
 
         $this->seed(ProductSeeder::class);
 
-        $this->assertSame(6, Product::query()->count());
-        $this->assertDatabaseHas('products', [
-            'slug' => 'pineapple-tarts',
-            'name' => 'Golden Pineapple Tarts',
-            'category' => 'Traditional',
-            'description' => 'Buttery, melt-in-your-mouth pastry wrapped around slow-cooked pineapple jam.',
-            'price' => '35.00',
-            'commission_rate' => '0.00',
-            'commission_type' => 'percentage',
-            'stock' => 48,
-            'is_featured' => true,
-            'is_active' => true,
-        ]);
-        $this->assertDatabaseHas('products', ['slug' => 'almond-cookies']);
-        $this->assertDatabaseHas('products', ['slug' => 'chocolate-chip-cookies']);
-        $this->assertDatabaseHas('products', ['slug' => 'kuih-bangkit']);
-        $this->assertDatabaseHas('products', ['slug' => 'peanut-cookies']);
-        $this->assertDatabaseHas('products', ['slug' => 'festive-cookie-box']);
+        $this->assertSame(13, Product::query()->count());
+        $this->assertDatabaseMissing('products', ['slug' => 'pineapple-tarts']);
+        $this->assertDatabaseHas('products', ['slug' => 'kw01-festive-bundle', 'price' => '30.00']);
+        $this->assertDatabaseHas('products', ['slug' => 'kw02-festive-bundle', 'price' => '30.00']);
+        $this->assertDatabaseHas('products', ['slug' => 'kw03-festive-bundle', 'price' => '30.00']);
+        $this->assertDatabaseHas('products', ['slug' => 'kw04-german-cookies', 'price' => '20.00']);
+        $this->assertDatabaseHas('products', ['slug' => 'kw05-cornflakes-cookies', 'price' => '20.00']);
+        $this->assertDatabaseHas('products', ['slug' => 'kw06-pineapple-cookies', 'price' => '25.00']);
+        $this->assertDatabaseHas('products', ['slug' => 'kw07-shrimp-crisp', 'price' => '20.00']);
+        $this->assertDatabaseHas('products', ['slug' => 'kw08-papiah', 'price' => '13.00']);
+        $this->assertDatabaseHas('products', ['slug' => 'kw09-papiah-seaweed', 'price' => '13.00']);
+        $this->assertDatabaseHas('products', ['slug' => 'kw10-papiah-salted-egg', 'price' => '13.00']);
+        $this->assertDatabaseHas('products', ['slug' => 'kw11-papiah-cheese', 'price' => '13.00']);
+        $this->assertDatabaseHas('products', ['slug' => 'kw12-papiah-sugar', 'price' => '13.00']);
+        $this->assertDatabaseHas('products', ['slug' => 'kw13-crab-crisp', 'price' => '13.00']);
     }
 }

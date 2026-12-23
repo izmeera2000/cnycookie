@@ -29,7 +29,7 @@ class OrderSeeder extends Seeder
                 'notes' => 'Please keep the jars upright.',
                 'status' => 'shipped',
                 'days_ago' => 1,
-                'items' => [['slug' => 'pineapple-tarts', 'quantity' => 2], ['slug' => 'almond-cookies', 'quantity' => 1]],
+                'items' => [['slug' => 'kw04-german-cookies', 'quantity' => 2], ['slug' => 'kw05-cornflakes-cookies', 'quantity' => 1]],
             ],
             [
                 'order_number' => 'CC27-DEMO1002',
@@ -41,7 +41,7 @@ class OrderSeeder extends Seeder
                 'notes' => null,
                 'status' => 'preparing',
                 'days_ago' => 2,
-                'items' => [['slug' => 'festive-cookie-box', 'quantity' => 1], ['slug' => 'chocolate-chip-cookies', 'quantity' => 2]],
+                'items' => [['slug' => 'kw01-festive-bundle', 'quantity' => 1], ['slug' => 'kw06-pineapple-cookies', 'quantity' => 2]],
             ],
             [
                 'order_number' => 'CC27-DEMO1003',
@@ -53,7 +53,7 @@ class OrderSeeder extends Seeder
                 'notes' => 'Collect after 3 pm.',
                 'status' => 'paid',
                 'days_ago' => 3,
-                'items' => [['slug' => 'kuih-bangkit', 'quantity' => 1], ['slug' => 'peanut-cookies', 'quantity' => 1]],
+                'items' => [['slug' => 'kw07-shrimp-crisp', 'quantity' => 1], ['slug' => 'kw08-papiah', 'quantity' => 1]],
             ],
             [
                 'order_number' => 'CC27-DEMO1004',
@@ -65,7 +65,7 @@ class OrderSeeder extends Seeder
                 'notes' => null,
                 'status' => 'pending',
                 'days_ago' => 0,
-                'items' => [['slug' => 'peanut-cookies', 'quantity' => 1]],
+                'items' => [['slug' => 'kw09-papiah-seaweed', 'quantity' => 1]],
             ],
             [
                 'order_number' => 'CC27-DEMO1005',
@@ -77,7 +77,7 @@ class OrderSeeder extends Seeder
                 'notes' => null,
                 'status' => 'cancelled',
                 'days_ago' => 5,
-                'items' => [['slug' => 'chocolate-chip-cookies', 'quantity' => 1]],
+                'items' => [['slug' => 'kw10-papiah-salted-egg', 'quantity' => 1]],
             ],
         ];
 

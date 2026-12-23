@@ -64,6 +64,19 @@
         </div>
     </section>
 
+    @if ($bundlePromotions->isNotEmpty())
+        <section class="section container bundle-selection" id="bundle-promotions">
+            <div class="section-heading">
+                <div><span class="eyebrow">Three ready-to-gift sets</span><h2>Festive bundle promotions</h2><p>Choose a KW set and add it straight to your cart.</p></div>
+            </div>
+            <div class="product-grid">
+                @foreach ($bundlePromotions as $product)
+                    @include('storefront.partials.product-card', ['product' => $product])
+                @endforeach
+            </div>
+        </section>
+    @endif
+
     <section class="section container bundle-selection" id="mix-and-match">
         <div class="section-heading">
             <div><span class="eyebrow">Your reunion-table favourites</span><h2>Build your own bundle</h2><p>Add any three or more items to unlock RM 5 off.</p></div>

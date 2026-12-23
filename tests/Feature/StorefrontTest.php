@@ -72,6 +72,18 @@ class StorefrontTest extends TestCase
             'is_active' => true,
         ]);
 
+        Product::create([
+            'name' => 'KW01 Festive Bundle',
+            'slug' => 'kw01-festive-bundle',
+            'category' => 'Bundle',
+            'description' => 'A ready-to-gift festive set.',
+            'price' => 30,
+            'image_url' => 'https://example.test/kw01.jpg',
+            'stock' => 10,
+            'is_featured' => false,
+            'is_active' => true,
+        ]);
+
         $this->get('/')->assertOk()
             ->assertSee('Shop cookies')
             ->assertSee('Pineapple Tarts')
@@ -81,8 +93,11 @@ class StorefrontTest extends TestCase
             ->assertSee('Fire Goat Festive Box')
             ->assertSee('READY TO GIFT')
             ->assertSee('RM 5 OFF')
-            ->assertSee('Almond Cookies');
-        $this->get('/products')->assertOk()->assertSee('Pineapple Tarts');
+            ->assertSee('Almond Cookies')
+            ->assertSee('KW01 Festive Bundle');
+        $this->get('/products')->assertOk()
+            ->assertSee('Pineapple Tarts')
+            ->assertDontSee('KW01 Festive Bundle');
     }
 
     public function test_how_it_works_has_a_dedicated_page(): void
@@ -94,6 +109,28 @@ class StorefrontTest extends TestCase
             ->assertSee('complete DuitNow online')
             ->assertSee('DuitNow when you receive or collect')
             ->assertSee(route('bundles.index'));
+    }
+
+    public function test_product_show_page_displays_a_single_active_product(): void
+    {
+        $product = Product::create([
+            'name' => 'Pineapple Tarts',
+            'slug' => 'pineapple-tarts',
+            'category' => 'Traditional',
+            'description' => 'Buttery pineapple cookies.',
+            'price' => 35,
+            'image_url' => 'https://example.test/tarts.jpg',
+            'stock' => 10,
+            'is_featured' => true,
+            'is_active' => true,
+        ]);
+
+        $this->get(route('products.show', ['product' => $product->slug]))
+            ->assertOk()
+            ->assertSee('Pineapple Tarts')
+            ->assertSee('Buttery pineapple cookies.')
+            ->assertSee('RM 35.00')
+            ->assertSee('Add to cart');
     }
 
     public function test_cart_rejects_quantities_above_available_stock(): void

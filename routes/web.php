@@ -13,6 +13,7 @@ Route::get('/', [StorefrontController::class, 'home'])->name('home');
 Route::get('/bundles', [StorefrontController::class, 'bundles'])->name('bundles.index');
 Route::get('/how-it-works', [StorefrontController::class, 'howItWorks'])->name('how-it-works');
 Route::get('/products', [StorefrontController::class, 'products'])->name('products.index');
+Route::get('/products/{product:slug}', [StorefrontController::class, 'show'])->name('products.show');
 Route::get('/cart', [CartController::class, 'index'])->name('cart.index');
 Route::post('/cart/items', [CartController::class, 'store'])->name('cart.store');
 Route::patch('/cart/items/{product}', [CartController::class, 'update'])->name('cart.update');

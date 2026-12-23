@@ -23,7 +23,7 @@ class OrderSeederTest extends TestCase
             'order_number' => 'CC27-DEMO1001',
             'status' => 'shipped',
             'delivery_fee' => '8.00',
-            'total' => '103.00',
+            'total' => '63.00',
         ]);
         $this->assertDatabaseHas('orders', ['order_number' => 'CC27-DEMO1004', 'status' => 'pending']);
 
@@ -38,7 +38,7 @@ class OrderSeederTest extends TestCase
         $this->seed(DatabaseSeeder::class);
 
         $admin = User::query()->where('email', config('storefront.admin_accounts.0.email'))->firstOrFail();
-        $product = Product::query()->where('slug', 'pineapple-tarts')->firstOrFail();
+        $product = Product::query()->where('slug', 'kw04-german-cookies')->firstOrFail();
 
         $this->assertTrue($product->is_active);
         $this->assertGreaterThan(0, $product->stock);
@@ -61,6 +61,6 @@ class OrderSeederTest extends TestCase
             'seller_id' => $admin->id,
             'status' => 'pending',
         ]);
-        $this->assertSame(47, $product->fresh()->stock);
+        $this->assertSame(23, $product->fresh()->stock);
     }
 }
