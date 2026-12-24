@@ -27,14 +27,25 @@
         </section>
     @endif
 
-    <section class="card admin-panel">
+    <section class="card admin-panel manual-order-panel">
         <div class="admin-panel-heading">
             <div>
                 <h2>Add a face-to-face order</h2>
                 <p>Choose cookies and enter the customer's details. Orders stay unpaid until you confirm cash or DuitNow QR payment.</p>
             </div>
         </div>
-        <form action="{{ route('admin.orders.store') }}" method="post">
+        @if ($errors->any())
+            <div class="alert alert-danger manual-order-errors" role="alert">
+                <strong>Please check the order details.</strong>
+                <ul class="mb-0 mt-2">
+                    @foreach ($errors->all() as $error)
+                        <li>{{ $error }}</li>
+                    @endforeach
+                </ul>
+            </div>
+        @endif
+
+        <form id="manual-order-form" action="{{ route('admin.orders.store') }}" method="post">
             @csrf
             <div class="row g-3 mb-4">
                 <div class="col-md-4">
@@ -82,46 +93,164 @@
                 <p class="small text-muted">To enable DuitNow QR orders, place your merchant QR image under <code>public</code> and set <code>FACE_TO_FACE_QR_IMAGE</code> in <code>.env</code>.</p>
             @endif
 
-            <h3 class="h6 mb-2">Cookies in this order</h3>
-            @if ($products->isNotEmpty())
-                <div class="table-responsive mb-3">
-                    <table class="table admin-table align-middle mb-0">
-                        <thead><tr><th>Cookie</th><th>Price</th><th>In stock</th><th>Quantity</th></tr></thead>
-                        <tbody>
+            <div class="manual-order-layout">
+                <div class="manual-order-products">
+                    <div class="manual-order-section-heading">
+                        <div>
+                            <h3>Cookies in this order</h3>
+                            <p>Choose a cookie, then set its quantity.</p>
+                        </div>
+                        <span class="manual-order-selection-count" id="manual-order-selection-count">0 selected</span>
+                    </div>
+                    @if ($products->isNotEmpty())
+                        <div class="manual-order-product-grid">
                             @foreach ($products as $product)
-                                <tr>
-                                    <td>{{ $product->name }}</td>
-                                    <td>RM {{ number_format($product->price, 2) }}</td>
-                                    <td>{{ $product->stock }}</td>
-                                    <td>
-                                        <input class="form-control" type="number" name="items[{{ $product->id }}]"
-                                            value="{{ old('items.'.$product->id, 0) }}" min="0" max="{{ $product->stock }}"
-                                            step="1" aria-label="Quantity of {{ $product->name }}">
-                                    </td>
-                                </tr>
+                                @php
+                                    $quantity = (int) old('items.'.$product->id, 0);
+                                @endphp
+                                <article class="manual-order-product" data-product-card data-price="{{ $product->price }}" data-name="{{ $product->name }}">
+                                    <div class="manual-order-product-image">
+                                        @if (filled($product->image_url))
+                                            <img src="{{ $product->image_url }}" alt="{{ $product->name }}" loading="lazy">
+                                        @else
+                                            <i class="bi bi-cookie" aria-hidden="true"></i>
+                                        @endif
+                                    </div>
+                                    <div class="manual-order-product-copy">
+                                        <div>
+                                            <h4>{{ $product->name }}</h4>
+                                            <p class="manual-order-product-price">RM {{ number_format($product->price, 2) }}</p>
+                                        </div>
+                                        <span class="manual-order-stock">{{ $product->stock }} in stock</span>
+                                        <div class="manual-order-quantity">
+                                            <button type="button" data-quantity-action="decrease" aria-label="Decrease quantity of {{ $product->name }}">
+                                                <i class="bi bi-dash" aria-hidden="true"></i>
+                                            </button>
+                                            <input type="number" name="items[{{ $product->id }}]"
+                                                value="{{ $quantity }}" min="0" max="{{ $product->stock }}"
+                                                step="1" aria-label="Quantity of {{ $product->name }}" data-quantity-input>
+                                            <button type="button" data-quantity-action="increase" aria-label="Increase quantity of {{ $product->name }}">
+                                                <i class="bi bi-plus" aria-hidden="true"></i>
+                                            </button>
+                                        </div>
+                                    </div>
+                                </article>
                             @endforeach
-                        </tbody>
-                    </table>
+                        </div>
+                    @else
+                        <p class="text-muted">There are no active cookies with stock available to add.</p>
+                    @endif
                 </div>
-            @else
-                <p class="text-muted">There are no active cookies with stock available to add.</p>
-            @endif
 
-            <button class="button button-red" type="submit" @disabled($products->isEmpty())>Create order</button>
+                <aside class="manual-order-summary" aria-labelledby="manual-order-summary-heading">
+                    <h3 id="manual-order-summary-heading">Order summary</h3>
+                    <div class="manual-order-summary-items" id="manual-order-summary-items" aria-live="polite">
+                        <p>No cookies selected yet.</p>
+                    </div>
+                    <dl class="manual-order-totals">
+                        <div><dt>Subtotal</dt><dd id="manual-order-subtotal">RM 0.00</dd></div>
+                        <div id="manual-order-discount-row" hidden><dt>Bundle saving</dt><dd id="manual-order-discount">-RM 0.00</dd></div>
+                        <div><dt>Delivery</dt><dd id="manual-order-delivery">RM 0.00</dd></div>
+                        <div class="manual-order-total"><dt>Total</dt><dd id="manual-order-total">RM 0.00</dd></div>
+                    </dl>
+                    <div class="manual-order-submit-row">
+                        <div>
+                            <span>Order total</span>
+                            <strong id="manual-order-submit-total">RM 0.00</strong>
+                        </div>
+                        <button class="button button-red" type="submit" @disabled($products->isEmpty())>
+                            <i class="bi bi-check-circle" aria-hidden="true"></i>
+                            Create order
+                        </button>
+                    </div>
+                </aside>
+            </div>
         </form>
     </section>
     <script>
         const fulfilment = document.getElementById('manual-delivery-method');
         const deliveryAddressField = document.getElementById('manual-delivery-address-field');
         const deliveryAddress = document.getElementById('manual-delivery-address');
+        const deliveryFee = {{ (float) config('storefront.delivery_fee', 8) }};
+        const productCards = Array.from(document.querySelectorAll('[data-product-card]'));
+        const summaryItems = document.getElementById('manual-order-summary-items');
+        const selectionCount = document.getElementById('manual-order-selection-count');
+        const formatCurrency = (amount) => `RM ${amount.toFixed(2)}`;
 
         function updateManualDeliveryFields() {
             const isHomeDelivery = fulfilment.value === 'home';
             deliveryAddressField.hidden = !isHomeDelivery;
             deliveryAddress.required = isHomeDelivery;
+            updateManualOrderSummary();
+        }
+
+        function updateManualOrderSummary() {
+            let subtotalCents = 0;
+            let quantityTotal = 0;
+            const selectedItems = [];
+
+            productCards.forEach((card) => {
+                const input = card.querySelector('[data-quantity-input]');
+                const quantity = Math.floor(Math.max(0, Math.min(Number(input.max), Number(input.value) || 0)));
+                const priceCents = Math.round(Number(card.dataset.price) * 100);
+
+                input.value = quantity;
+                if (quantity > 0) {
+                    subtotalCents += priceCents * quantity;
+                    quantityTotal += quantity;
+                    selectedItems.push({
+                        name: card.dataset.name,
+                        quantity,
+                        lineTotal: (priceCents * quantity) / 100,
+                    });
+                }
+            });
+
+            const discountCents = quantityTotal >= 3
+                ? Math.min(500, Math.max(0, subtotalCents - quantityTotal))
+                : 0;
+            const deliveryCents = fulfilment.value === 'home'
+                ? Math.round(deliveryFee * 100)
+                : 0;
+            const totalCents = subtotalCents - discountCents + deliveryCents;
+
+            selectionCount.textContent = `${quantityTotal} selected`;
+            summaryItems.replaceChildren();
+            if (selectedItems.length) {
+                selectedItems.forEach((item) => {
+                    const row = document.createElement('div');
+                    const name = document.createElement('span');
+                    const lineTotal = document.createElement('strong');
+                    name.textContent = `${item.quantity} × ${item.name}`;
+                    lineTotal.textContent = formatCurrency(item.lineTotal);
+                    row.append(name, lineTotal);
+                    summaryItems.append(row);
+                });
+            } else {
+                const empty = document.createElement('p');
+                empty.textContent = 'No cookies selected yet.';
+                summaryItems.append(empty);
+            }
+            document.getElementById('manual-order-subtotal').textContent = formatCurrency(subtotalCents / 100);
+            document.getElementById('manual-order-discount').textContent = `-${formatCurrency(discountCents / 100)}`;
+            document.getElementById('manual-order-discount-row').hidden = discountCents === 0;
+            document.getElementById('manual-order-delivery').textContent = formatCurrency(deliveryCents / 100);
+            document.getElementById('manual-order-total').textContent = formatCurrency(totalCents / 100);
+            document.getElementById('manual-order-submit-total').textContent = formatCurrency(totalCents / 100);
         }
 
         fulfilment.addEventListener('change', updateManualDeliveryFields);
+        productCards.forEach((card) => {
+            const input = card.querySelector('[data-quantity-input]');
+            card.querySelectorAll('[data-quantity-action]').forEach((button) => {
+                button.addEventListener('click', () => {
+                    const step = button.dataset.quantityAction === 'increase' ? 1 : -1;
+                    input.value = Math.max(0, Math.min(Number(input.max), (Number(input.value) || 0) + step));
+                    updateManualOrderSummary();
+                });
+            });
+            input.addEventListener('input', updateManualOrderSummary);
+        });
         updateManualDeliveryFields();
     </script>
 @endsection

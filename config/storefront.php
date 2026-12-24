@@ -13,22 +13,22 @@ if (is_file($qrOverridePath)) {
 }
 
 return [
-    'admin_name' => env('ADMIN_NAME', 'Tsiahjiuzhi Admin'),
+    'admin_name' => env('ADMIN_NAME', 'JC'),
     'admin_email' => env('ADMIN_EMAIL', 'admin@luckycookie.test'),
     'admin_password' => env('ADMIN_PASSWORD', 'password'),
     'admin_accounts' => [
         [
-            'name' => env('ADMIN_NAME', 'Tsiahjiuzhi Admin'),
+            'name' => env('ADMIN_NAME', 'JC'),
             'email' => env('ADMIN_EMAIL', 'admin@luckycookie.test'),
             'password' => env('ADMIN_PASSWORD', 'password'),
         ],
         [
-            'name' => env('ADMIN_2_NAME', 'Tsiahjiuzhi Admin 2'),
+            'name' => env('ADMIN_2_NAME', 'KW'),
             'email' => env('ADMIN_2_EMAIL', 'admin2@luckycookie.test'),
             'password' => env('ADMIN_2_PASSWORD', 'password'),
         ],
         [
-            'name' => env('ADMIN_3_NAME', 'Tsiahjiuzhi Admin 3'),
+            'name' => env('ADMIN_3_NAME', 'JH'),
             'email' => env('ADMIN_3_EMAIL', 'admin3@luckycookie.test'),
             'password' => env('ADMIN_3_PASSWORD', 'password'),
         ],

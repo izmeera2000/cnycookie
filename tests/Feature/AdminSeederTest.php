@@ -15,10 +15,17 @@ class AdminSeederTest extends TestCase
     {
         $this->seed(AdminSeeder::class);
 
-        foreach (['admin@luckycookie.test', 'admin2@luckycookie.test', 'admin3@luckycookie.test'] as $email) {
+        $expectedNames = [
+            'admin@luckycookie.test' => 'JC',
+            'admin2@luckycookie.test' => 'KW',
+            'admin3@luckycookie.test' => 'JH',
+        ];
+
+        foreach ($expectedNames as $email => $name) {
             $user = User::query()->where('email', $email)->first();
 
             $this->assertNotNull($user);
+            $this->assertSame($name, $user->name);
             $this->assertTrue($user->hasRole('admin'));
         }
 

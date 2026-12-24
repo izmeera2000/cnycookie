@@ -44,7 +44,10 @@ class AdminManualOrderTest extends TestCase
 
         $this->get(route('admin.orders.create'))
             ->assertOk()
-            ->assertSee('Order '.$order->order_number.' created');
+            ->assertSee('Order '.$order->order_number.' created')
+            ->assertSee('manual-order-product-grid', false)
+            ->assertSee('data-quantity-input', false)
+            ->assertSee('manual-order-submit-row', false);
 
         $this->get(route('admin.orders'))
             ->assertOk()
