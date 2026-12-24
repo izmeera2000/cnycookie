@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Events\OrderReceived;
+use App\Models\ContactMessage;
 use App\Models\Product;
 use App\Models\User;
 use App\Services\PusherBeams;
@@ -32,6 +33,52 @@ class StorefrontTest extends TestCase
             ->assertSee('rel="canonical"', false)
             ->assertSee('application/ld+json')
             ->assertSee(route('admin.login'));
+    }
+
+    public function test_contact_form_saves_message_to_database(): void
+    {
+        $this->post(route('contact.store'), [
+            'name' => 'Jamie Tan',
+            'email' => 'jamie@example.test',
+            'phone' => '+60123456789',
+            'message' => 'Could you help with a large family order?',
+        ])->assertRedirect(route('contact'))
+            ->assertSessionHas('success');
+
+        $this->assertDatabaseHas('contact_messages', [
+            'name' => 'Jamie Tan',
+            'email' => 'jamie@example.test',
+            'phone' => '+60123456789',
+            'message' => 'Could you help with a large family order?',
+        ]);
+    }
+
+    public function test_admin_can_view_stored_contact_message_and_reply_by_email(): void
+    {
+        Role::findOrCreate('admin', 'web');
+        $admin = User::factory()->create();
+        $admin->assignRole('admin');
+
+        $contactMessage = ContactMessage::create([
+            'name' => 'Jamie Tan',
+            'email' => 'jamie@example.test',
+            'phone' => '+60123456789',
+            'message' => 'Please reply about my festive order.',
+        ]);
+
+        $this->actingAs($admin)
+            ->get(route('admin.contact-messages'))
+            ->assertOk()
+            ->assertSee('Jamie Tan')
+            ->assertSee('jamie@example.test');
+
+        $this->actingAs($admin)
+            ->get(route('admin.contact-messages.show', $contactMessage))
+            ->assertOk()
+            ->assertSee('Please reply about my festive order.')
+            ->assertSee('mailto:jamie@example.test', false);
+
+        $this->assertNotNull($contactMessage->fresh()->read_at);
     }
 
     public function test_home_bundle_and_product_pages_show_the_cookie_catalogue(): void

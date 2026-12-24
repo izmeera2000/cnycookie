@@ -18,10 +18,10 @@
                 <div class="hero-note"><span>✿</span> Freshly baked in small batches</div>
             </div>
             <div class="hero-art" role="img" aria-label="A festive box of golden New Year cookies">
-                <div class="hero-orbit orbit-one"></div><div class="hero-orbit orbit-two"></div>
-                <span class="hero-sparkle sparkle-one">✦</span><span class="hero-sparkle sparkle-two">✿</span>
-                <div class="cookie-jar"><div class="jar-lid"></div><div class="jar-label">新年快乐</div><div class="jar-cookies">🍪 🍪<br>🍪 🍪</div></div>
-                <div class="hero-stamp"><span>BAKED</span><strong>with<br>love</strong><span>2027</span></div>
+                <div class="hero-orbit orbit-one" data-scroll-speed="0.2"></div><div class="hero-orbit orbit-two" data-scroll-speed="-0.16"></div>
+                <span class="hero-sparkle sparkle-one" data-scroll-speed="0.14">✦</span><span class="hero-sparkle sparkle-two" data-scroll-speed="-0.11">✿</span>
+                <div class="cookie-jar" data-scroll-speed="0.12"><div class="jar-lid"></div><div class="jar-label">新年快乐</div><div class="jar-cookies"><span class="jar-cookie" data-scroll-phase="0">🍪</span><span class="jar-cookie" data-scroll-phase="1.6">🍪</span><span class="jar-cookie" data-scroll-phase="3.1">🍪</span><span class="jar-cookie" data-scroll-phase="4.7">🍪</span></div></div>
+                <div class="hero-stamp" data-scroll-speed="-0.1"><span>BAKED</span><strong>with<br>love</strong><span>2027</span></div>
             </div>
         </div>
         <div class="hero-wave"></div>
@@ -54,3 +54,7 @@
 
     <section class="closing-note container"><span class="closing-flower">✿</span><p>From our family kitchen to your reunion table.</p><span class="closing-flower">✿</span></section>
 @endsection
+
+@push('scripts')
+    <script src="{{ asset('js/home-parallax.js') }}" defer></script>
+@endpush

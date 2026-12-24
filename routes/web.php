@@ -52,6 +52,8 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::get('/notifications/test', [AdminController::class, 'notificationTest'])->name('notifications.test');
         Route::post('/notifications/test/channel', [AdminController::class, 'testPusherChannel'])->name('notifications.test.channel');
         Route::post('/notifications/test/beams', [AdminController::class, 'testPusherBeams'])->name('notifications.test.beams');
+        Route::get('/contact-messages', [AdminController::class, 'contactMessages'])->name('contact-messages');
+        Route::get('/contact-messages/{contactMessage}', [AdminController::class, 'showContactMessage'])->name('contact-messages.show');
         Route::get('/qr-code', [AdminController::class, 'qrCode'])->name('qr-code');
         Route::post('/qr-code', [AdminController::class, 'updateQrCode'])->name('qr-code.update');
         Route::post('/orders', [AdminController::class, 'storeManualOrder'])->name('orders.store');

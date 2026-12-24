@@ -34,6 +34,7 @@ body { background: #f7f5f2; color: #382723; font-family: Inter, "Segoe UI", Aria
 .admin-order-toast .toast-body { min-width: 260px; color: #493832; font-size: 13px; font-weight: 600; }
 .admin-user-menu { min-width: 230px; padding: 8px; border: 1px solid #eee4dd; border-radius: 11px; box-shadow: 0 12px 30px #411c101a; }
 .admin-user-menu .dropdown-header { color: #75615a; font-size: 11px; font-weight: 700; }
+.admin-user-menu .admin-user-name { padding-bottom: 0; color: #493832; font-size: 13px; text-transform: none; }
 .admin-user-menu .dropdown-item-text { padding: 4px 16px 8px; color: #493832; font-size: 13px; }
 .admin-user-menu .dropdown-divider { border-color: #eee4dd; }
 .admin-logout-button { display: flex; align-items: center; gap: 9px; color: #a94a5b; font-size: 13px; font-weight: 650; }

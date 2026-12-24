@@ -7,6 +7,7 @@ use App\Events\NotificationTest;
 use App\Events\OrderConfirmed;
 use App\Events\OrderReceived;
 use App\Mail\CollectionReady;
+use App\Models\ContactMessage;
 use App\Models\Order;
 use App\Models\Product;
 use App\Models\User;
@@ -37,17 +38,49 @@ class AdminController extends Controller
         $sales = Order::query()->whereNotNull('paid_at')->sum('total');
         $commissionEarnings = Order::query()->where('seller_id', auth()->id())->whereNotNull('paid_at')->sum('commission_total');
         $orders = Order::query()->latest()->take(6)->get();
+        $recentContactMessages = ContactMessage::query()->latest()->take(5)->get();
 
         return view('admin.dashboard', [
             'sales' => $sales,
             'commissionEarnings' => $commissionEarnings,
             'orderCount' => Order::query()->count(),
             'pendingCount' => Order::query()->where('status', 'pending')->count(),
+            'unreadContactCount' => ContactMessage::query()->whereNull('read_at')->count(),
+            'recentContactMessages' => $recentContactMessages,
             'lowStock' => Product::query()->where('is_active', true)->where('stock', '<=', 8)->orderBy('stock')->take(5)->get(),
             'orders' => $orders,
             'chartOrders' => Order::query()->whereNotNull('paid_at')->where('created_at', '>=', now()->subDays(6))
                 ->selectRaw('DATE(created_at) as day, SUM(total) as total')->groupBy('day')->orderBy('day')->get(),
         ]);
+    }
+
+    public function contactMessages(Request $request): View
+    {
+        $filter = $request->validate([
+            'status' => ['nullable', Rule::in(['all', 'unread', 'read'])],
+        ])['status'] ?? 'all';
+
+        $messages = ContactMessage::query()
+            ->when($filter === 'unread', fn ($query) => $query->whereNull('read_at'))
+            ->when($filter === 'read', fn ($query) => $query->whereNotNull('read_at'))
+            ->latest()
+            ->paginate(20)
+            ->withQueryString();
+
+        return view('admin.contact-messages', [
+            'messages' => $messages,
+            'filter' => $filter,
+            'unreadCount' => ContactMessage::query()->whereNull('read_at')->count(),
+        ]);
+    }
+
+    public function showContactMessage(ContactMessage $contactMessage): View
+    {
+        if (! $contactMessage->read_at) {
+            $contactMessage->update(['read_at' => now()]);
+        }
+
+        return view('admin.contact-message', ['message' => $contactMessage]);
     }
 
     public function qrCode(): View

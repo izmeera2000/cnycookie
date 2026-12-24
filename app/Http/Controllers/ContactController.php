@@ -25,6 +25,6 @@ class ContactController extends Controller
 
         ContactMessage::create($data);
 
-        return to_route('contact')->with('success', 'Thanks for your message! We will be in touch soon.');
+        return to_route('contact')->with('success', 'Your message has been received. Thank you for contacting us.');
     }
 }

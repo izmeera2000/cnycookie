@@ -43,12 +43,11 @@
                 </div>
             </div>
             <div class="dropdown">
-                <button class="admin-user-label dropdown-toggle" id="adminUserMenu" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+                <button class="admin-user-label dropdown-toggle" id="adminUserMenu" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Account menu for {{ auth()->user()->name }}">
                     <span class="admin-avatar">{{ strtoupper(substr(auth()->user()->name, 0, 1)) }}</span>
-                    <span>{{ auth()->user()->name }}</span>
                 </button>
                 <ul class="dropdown-menu dropdown-menu-end admin-user-menu" aria-labelledby="adminUserMenu">
-                    <li><span class="dropdown-header">Signed in as</span></li>
+                    <li><span class="dropdown-header admin-user-name">{{ auth()->user()->name }}</span></li>
                     <li><span class="dropdown-item-text">{{ auth()->user()->email }}</span></li>
                     <li><hr class="dropdown-divider"></li>
                     <li>
@@ -75,6 +74,7 @@
             <ul class="nav-menu">
                 <li class="nav-item"><a class="nav-link {{ request()->routeIs('admin.dashboard') ? 'active' : '' }}" href="{{ route('admin.dashboard') }}" data-tooltip="Dashboard"><i class="bi bi-grid-1x2"></i><span>Dashboard</span></a></li>
                 <li class="nav-item"><a class="nav-link {{ request()->routeIs('admin.products') ? 'active' : '' }}" href="{{ route('admin.products') }}" data-tooltip="Products"><i class="bi bi-box-seam"></i><span>Cookie menu</span></a></li>
+                <li class="nav-item"><a class="nav-link {{ request()->routeIs('admin.contact-messages*') ? 'active' : '' }}" href="{{ route('admin.contact-messages') }}" data-tooltip="Contact messages"><i class="bi bi-envelope"></i><span>Contact messages</span></a></li>
                 @php
                     $ordersMenuActive = request()->routeIs('admin.orders*');
                 @endphp
@@ -113,6 +113,11 @@
                     $adminBreadcrumbItems[] = ['label' => 'Dashboard', 'url' => route('admin.dashboard')];
                     if (request()->routeIs('admin.products')) {
                         $adminBreadcrumbItems[] = ['label' => 'Cookie menu', 'url' => null];
+                    } elseif (request()->routeIs('admin.contact-messages.show')) {
+                        $adminBreadcrumbItems[] = ['label' => 'Contact messages', 'url' => route('admin.contact-messages')];
+                        $adminBreadcrumbItems[] = ['label' => 'Message', 'url' => null];
+                    } elseif (request()->routeIs('admin.contact-messages')) {
+                        $adminBreadcrumbItems[] = ['label' => 'Contact messages', 'url' => null];
                     } elseif (request()->routeIs('admin.orders.create')) {
                         $adminBreadcrumbItems[] = ['label' => 'Orders', 'url' => route('admin.orders')];
                         $adminBreadcrumbItems[] = ['label' => 'Add an order', 'url' => null];

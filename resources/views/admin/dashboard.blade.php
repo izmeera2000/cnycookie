@@ -32,6 +32,16 @@
             @endforelse
         </tbody></table></div>
     </section>
+    <section class="card admin-panel recent-orders">
+        <div class="admin-panel-heading"><div><h2>Recent contact messages</h2><p>{{ $unreadContactCount }} unread</p></div><a href="{{ route('admin.contact-messages') }}">View all messages →</a></div>
+        <div class="table-responsive"><table class="table admin-table align-middle"><thead><tr><th>Name</th><th>Email</th><th>Date</th><th>Status</th><th></th></tr></thead><tbody>
+            @forelse ($recentContactMessages as $contactMessage)
+                <tr><td>{{ $contactMessage->name }}</td><td>{{ $contactMessage->email }}</td><td>{{ $contactMessage->created_at->format('d M Y') }}</td><td><span class="status-pill {{ $contactMessage->read_at ? 'status-paid' : 'status-pending' }}">{{ $contactMessage->read_at ? 'Read' : 'Unread' }}</span></td><td><a class="admin-row-link" href="{{ route('admin.contact-messages.show', $contactMessage) }}">View</a></td></tr>
+            @empty
+                <tr><td colspan="5" class="admin-empty">No contact messages yet.</td></tr>
+            @endforelse
+        </tbody></table></div>
+    </section>
 @endsection
 
 @push('scripts')
